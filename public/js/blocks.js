@@ -1,0 +1,149 @@
+import * as THREE from '../vendor/three.module.js';
+
+export const clamp = THREE.MathUtils.clamp;
+export const lerp = THREE.MathUtils.lerp;
+export const TAU = 2 * Math.PI;
+export const ease = t => t * t * (3 - 2 * t);
+
+export function random(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t ^= t + Math.imul(t ^ t >>> 7, 61 | t);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+export function group(parent, x, y, z) {
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+  parent.add(root);
+  return root;
+}
+
+const cube = new THREE.BoxGeometry();
+const white = new THREE.MeshLambertMaterial();
+const up = new THREE.Vector3(0, 1, 0);
+const transform = new THREE.Object3D();
+const colour = new THREE.Color();
+const shades = [];
+for (let i = 0; i < cube.attributes.normal.count; i++) {
+  const k = cube.attributes.normal.getY(i);
+  const value = k === 1 ? 1 : k === -1 ? 0.68 : cube.attributes.position.getY(i) > 0 ? 0.98 : 0.82;
+  shades.push(value, value, value);
+}
+cube.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+white.vertexColors = true;
+
+export class Blocks {
+  matrices = [];
+  colors = [];
+
+  add(x, y, z, w, h, d, c, rx, ry, rz) {
+    transform.position.set(x, y, z);
+    transform.rotation.set(rx || 0, ry || 0, rz || 0);
+    transform.scale.set(w, h, d);
+    this.record(c);
+  }
+
+  beam(a, b, w, d, c) {
+    const delta = new THREE.Vector3().subVectors(b, a);
+    const len = delta.length();
+    if (!len) return;
+    transform.position.lerpVectors(a, b, 0.5);
+    transform.quaternion.setFromUnitVectors(up, delta.normalize());
+    transform.scale.set(w, len, d);
+    this.record(c);
+  }
+
+  record(c) {
+    transform.updateMatrix();
+    transform.matrix.toArray(this.matrices, this.matrices.length);
+    colour.set(c).toArray(this.colors, this.colors.length);
+  }
+
+  build(parent, material = white, cast = true) {
+    const mesh = new THREE.InstancedMesh(cube, material, this.matrices.length / 16);
+    mesh.instanceMatrix.array.set(this.matrices);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.colors), 3);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    parent.add(mesh);
+    return mesh;
+  }
+}
+
+export const vec = (x,y,z) => new THREE.Vector3(x,y,z);
+export const pick = (rng, choices) => choices[Math.floor(rng() * choices.length)];
+export function tint(base, factor) {
+  return colour.set(base).multiplyScalar(factor).getHex();
+}
+
+export function box(parent, w, h, d, material, x, y, z) {
+  const mesh = new THREE.Mesh(cube, material);
+  mesh.scale.set(w, h, d);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
+export function target(parent, id, label, x, y, z, w, h, d) {
+  const mesh = box(parent, w, h, d, hitMaterial, x, y, z);
+  mesh.castShadow = mesh.receiveShadow = mesh.visible = false;
+  mesh.userData = { id, label };
+  return mesh;
+}
+
+function radialTexture() {
+  const size = 64, data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const distance = Math.hypot((i % size - 31.5) / 32, (Math.floor(i / size) - 31.5) / 32);
+    data.fill(255, i * 4, i * 4 + 3);
+    data[i * 4 + 3] = Math.round(255 * Math.pow(Math.max(0, 1 - distance * distance), 3.2));
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+const radial = radialTexture();
+const plane = new THREE.PlaneGeometry(1, 1);
+export function shade(parent, x, y, z, w, d, opacity) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x1f1715, transparent: true, depthWrite: false, map: radial, opacity });
+  const mesh = new THREE.Mesh(plane, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.scale.set(w, d, 1);
+  mesh.position.set(x, y + 0.005, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+export function halo(parent, x, y, z, color, size) {
+  const material = new THREE.SpriteMaterial({ map: radial, color, opacity: 0.32,
+    depthWrite: false, blending: THREE.AdditiveBlending });
+  const sprite = new THREE.Sprite(material);
+  sprite.position.set(x,y,z);
+  sprite.scale.setScalar(size);
+  parent.add(sprite);
+  return sprite;
+}
+
+export function lattice(b, x, y, z, w, h, c, cols, rows, thickness) {
+  for (let i = 0; i <= cols; i++) b.add(x - w/2 + w*i/cols, y, z, thickness, h, thickness, c);
+  for (let j = 0; j <= rows; j++) b.add(x, y - h/2 + h*j/rows, z, w, thickness, thickness, c);
+}
+
+export function lantern(parent, b, x, y, z, s, paper) {
+  const wood = 0x61422c;
+  for (const side of [-1, 1]) {
+    b.add(x, y + side * 0.32*s, z, 0.39*s, 0.07*s, 0.39*s, wood);
+    b.add(x, y + side * 0.28*s, z, 0.46*s, 0.038*s, 0.46*s, 0xaf7949);
+    for (const other of [-1,1]) b.add(x+side*0.221*s,y,z+other*0.221*s,0.026*s,0.55*s,0.026*s,wood);
+  }
+  for (let i = -2; i <= 2; i++) b.add(x, y + i * 0.1*s, z, 0.45*s, 0.009*s, 0.45*s, 0xcd9a5c);
+  box(parent, 0.44*s, 0.55*s, 0.44*s, paper, x,y,z).castShadow = false;
+  return halo(parent,x,y,z+0.25*s,0xffad50,1.6*s);
+}

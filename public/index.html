@@ -3,113 +3,119 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Natume · 我的河边小世界</title>
-  <meta name="description" content="你好，我是 Natume。喜欢游戏、动画与有趣的技术。欢迎来我的河边小屋坐坐，看看作品和日记。">
-  <meta name="theme-color" content="#4f9be0">
+  <title>Natume · 河边书斋</title>
+  <meta name="description" content="你好，我是 Natume。喜欢游戏、动画与有趣的技术。来河边书斋坐坐，读日记、看作品，或去枣树旁的小菜园浇水。">
+  <meta name="theme-color" content="#153b38">
   <link rel="canonical" href="https://natume.party/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="natume.party">
   <meta property="og:url" content="https://natume.party/">
-  <meta property="og:title" content="Natume · 我的河边小世界">
-  <meta property="og:description" content="你好，我是 Natume。游戏、动画、技术，还有河边小屋里的一点日常。">
+  <meta property="og:title" content="Natume · 河边书斋">
+  <meta property="og:description" content="你好，我是 Natume。游戏、动画、技术，还有河边书斋的一点日常。">
   <meta property="og:image" content="https://natume.party/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="方块风格的小河、茅草屋和枣树，秋天的傍晚">
+  <meta property="og:image:alt" content="河边书斋、枣树、小菜园和石拱桥">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Natume · 我的河边小世界">
+  <meta name="twitter:title" content="Natume · 河边书斋">
   <meta name="twitter:image" content="https://natume.party/og.jpg">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/style.css">
+  <link rel="modulepreload" href="/vendor/three.module.js">
+  <link rel="modulepreload" href="/vendor/three.core.js">
   <script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
 </head>
 <body>
-  <div id="app"></div>
-  <div id="loading">正在搭建小世界…</div>
-
-  <header class="hud hud-tl">
-    <h1>Natume<span class="brand-dot">.</span></h1>
-    <p>我的河边小世界</p>
-  </header>
-
-  <section id="identity" class="hud identity-card" aria-label="Natume 的个人名片">
-    <button id="identity-collapse" class="card-collapse" aria-expanded="true" aria-controls="identity" title="收起名片">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="sr">收起名片</span>
-    </button>
-    <p class="identity-eyebrow"><span class="identity-spark" aria-hidden="true"></span> WELCOME TO MY LITTLE WORLD</p>
-    <h2 class="identity-title">你好，我是 <span>Natume.</span></h2>
-    <p class="identity-description">喜欢游戏、动画，还有那些值得慢慢折腾的有趣技术。</p>
-    <nav class="identity-links" aria-label="个人名片快速入口">
-      <a class="identity-link identity-link-primary" href="#/about">认识我 <span aria-hidden="true">↗</span></a>
-      <a class="identity-link" href="#/works">我的作品 <span aria-hidden="true">↗</span></a>
-      <a class="identity-link" href="#/diary">日记 <span aria-hidden="true">↗</span></a>
-      <a class="identity-link" href="#/guestbook">留言 <span aria-hidden="true">↗</span></a>
+  <main id="app" aria-label="河边书斋"></main>
+  <div id="loading" role="status"><span></span>正在打开河边书斋…</div>
+  <header class="bar top">
+    <h1><button type="button" id="brand" aria-label="认识 Natume">Natume <span class="seal" aria-hidden="true">枣</span></button></h1>
+    <button class="tool" id="menu" aria-expanded="false" aria-controls="links"><svg><use href="#i-menu"/></svg>目录</button>
+    <nav id="links" aria-label="个人主页">
+      <a href="#/about">关于</a><a href="#/works">作品</a><a href="#/diary">日记</a><a href="#/guestbook">留言</a>
     </nav>
-    <p class="identity-tip">✦ 也可以拖动场景，去河边随意转转。</p>
-  </section>
-
-  <button id="identity-open" class="pill hud identity-open" aria-expanded="false" aria-controls="identity" title="展开名片">
-    <svg class="card-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="8.6" cy="10.6" r="1.9" fill="currentColor"/><path d="M5.4 16.2c.5-1.7 1.7-2.5 3.2-2.5s2.7.8 3.2 2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M14.4 10.4h4.2M14.4 13.6h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-    <span>名片</span>
-    <svg class="card-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-
-  <div class="hud hud-tr">
-    <div id="counter" class="pill" title="捡到的枣子">
-      <i class="jujube" aria-hidden="true"></i><span class="sr">枣子</span><span id="count">0</span>
+    <div class="actions">
+      <button id="sound" class="tool scene" aria-label="环境声音" title="环境声音" aria-pressed="false">
+        <svg><use href="#i-mute"/></svg>
+      </button>
     </div>
-    <button id="sound" class="pill icon" aria-pressed="false" aria-label="环境声音">
-      <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
-  </div>
-
-  <div id="hint"></div>
+  </header>
+  <div id="tip" hidden></div>
   <div id="toast" role="status" aria-live="polite"></div>
-
-  <button id="panel-toggle" class="pill hud" aria-expanded="false" aria-controls="panel" title="场景设置">
-    <span class="sr">场景设置</span>
-    <span id="panel-summary">秋 · 晴 · 12:00</span>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-  <nav id="panel" class="hud" aria-label="场景设置">
-    <div class="group" role="group" aria-label="季节">
-      <span class="label">季节</span>
-      <button data-season="spring">春</button>
-      <button data-season="summer">夏</button>
-      <button data-season="autumn">秋</button>
-      <button data-season="winter">冬</button>
+  <section id="view-tools" class="bar bottom scene" aria-label="场景操作">
+    <button id="weather" class="tool" aria-controls="panel" aria-expanded="false" title="季节、天气与时间">
+      <svg><use href="#i-sun"/></svg><span id="season-name">秋</span><time id="clock">08:30</time>
+    </button>
+    <button class="primary" id="journey">走进书斋</button>
+    <div class="actions">
+      <button class="tool" id="garden-entry" title="小菜园" aria-label="菜园"><svg><use href="#i-sprout"/></svg><span>菜园</span></button>
+      <button class="tool" id="quiet" title="静赏与拍照" aria-label="静赏与拍照"><svg><use href="#i-picture"/></svg></button>
+      <button class="tool" id="settings" aria-label="探索与设置" aria-expanded="false" aria-controls="explore" title="探索与设置"><svg><use href="#i-settings"/></svg></button>
     </div>
-    <div class="group" role="group" aria-label="天气">
-      <span class="label">天气</span>
-      <button data-weather="sunny">晴</button>
-      <button data-weather="rain" id="rain-btn">雨</button>
+  </section>
+  <section id="panel" class="popup" hidden aria-label="场景设置">
+    <div class="row"><h2>时令</h2><button data-close aria-label="收起设置"><svg><use href="#i-close"/></svg></button></div>
+    <div class="options" role="group" aria-label="季节">
+      <button data-season="spring">春</button><button data-season="summer">夏</button>
+      <button data-season="autumn">秋</button><button data-season="winter">冬</button>
     </div>
-    <div class="group time" role="group" aria-label="时间">
-      <span class="label">时间</span>
-      <input id="time" type="range" min="0" max="23.99" step="0.05" aria-label="一天中的时间">
-      <output id="clock">12:00</output>
-      <button id="realtime" aria-pressed="true" title="跟随现实时间">实时</button>
-    </div>
-  </nav>
-
-  <dialog id="card" aria-label="小屋">
+    <div class="options" role="group" aria-label="天气"><button data-weather="sunny">晴</button><button data-weather="rain" id="rain-btn">雨</button></div>
+    <div class="row"><label for="time">时间 <output id="hour" for="time">08:30</output></label><button id="realtime" aria-pressed="false">跟随当地时间</button></div>
+    <input id="time" type="range" min="0" max="1439" value="510" step="1">
+  </section>
+  <section id="explore" class="popup" hidden aria-label="探索与设置">
+    <div class="row"><h2>探索与设置</h2><button data-close aria-label="收起设置"><svg><use href="#i-close"/></svg></button></div>
+    <div id="places" class="options"></div>
+    <div class="row"><span>画质</span><div class="options" id="quality"><button data-quality="auto">自动</button><button data-quality="high">精细</button><button data-quality="low">流畅</button></div></div>
+    <div class="row"><button id="reset">复位视角</button><button id="motion" aria-pressed="false">减少动态效果</button></div>
+    <p>拖动转动视角，滚轮或双指缩放。按 Esc 返回。</p>
+    <div class="row records"><span>拾枣 <b id="count">0</b> 颗</span><span>钓鱼 <b id="fish-count">0</b> 尾</span></div>
+  </section>
+  <section id="field" class="popup" hidden aria-label="小菜园">
+    <div class="row"><h2>小菜园</h2><button data-close aria-label="收起菜园面板"><svg><use href="#i-close"/></svg></button></div>
+    <div class="options" id="patches" role="group" aria-label="选择菜畦"></div>
+    <div id="plant-info"></div>
+    <div class="options" id="plant-actions"></div>
+    <p id="basket"></p>
+  </section>
+  <section id="gallery" class="popup" hidden aria-label="四时山水">
+    <div class="row"><h2>四时山水</h2><button data-close aria-label="收起画轴"><svg><use href="#i-close"/></svg></button></div>
+    <div id="pictures"></div>
+  </section>
+  <div id="angling" hidden>
+    <p id="fish-status" role="status"></p>
+    <button id="return" class="tool">回到河边</button>
+  </div>
+  <button class="tool" id="field-open" hidden>照看菜畦</button>
+  <div id="quiet-actions" hidden><button id="snap" class="tool"><svg><use href="#i-picture"/></svg>保存画面</button><button id="resume" class="tool">退出静赏</button></div>
+  <section id="fallback" hidden><h2>河边书斋</h2><p>当前无法显示三维场景。你可以继续阅读作品和日记。</p><button id="retry" class="primary">重新加载场景</button></section>
+  <dialog id="card" aria-label="河边书斋">
     <div class="card-body">
-      <nav class="tabs" role="tablist" aria-label="小屋里的内容">
-        <button role="tab" data-tab="about" aria-selected="true">关于我</button>
-        <button role="tab" data-tab="works" aria-selected="false">作品</button>
-        <button role="tab" data-tab="diary" aria-selected="false">日记</button>
-        <button role="tab" data-tab="guestbook" aria-selected="false">留言</button>
+      <nav class="tabs" role="tablist" aria-label="阅读内容">
+        <button role="tab" data-tab="about">关于</button>
+        <button role="tab" data-tab="works">作品</button>
+        <button role="tab" data-tab="diary">日记</button>
+        <button role="tab" data-tab="guestbook">留言</button>
       </nav>
       <article id="card-content" class="md" role="tabpanel" tabindex="0"></article>
-      <button id="card-close" class="primary" autofocus>回到河边</button>
+      <button id="card-close" title="关闭" aria-label="关闭" autofocus><svg><use href="#i-close"/></svg></button>
     </div>
   </dialog>
-
-  <noscript><p class="noscript">这个小世界需要打开 JavaScript 才能看到。</p></noscript>
-
-  <script type="module" src="/js/main.js"></script>
+  <noscript><p>请启用 JavaScript 以访问河边书斋。</p></noscript>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-6C12 10 15 5 22 4c0 6-3 10-10 10C10 9 6 8 2 9c1 5 4 7 10 7m-8 5h16"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m-6 0 6-6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M2 9h4l5-5v16l-5-5H2ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-picture" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2"/><circle cx="8.25" cy="9" r="1.5"/><path d="m3 18 5-5 3 3 5-6 5 6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.8"/><path d="M12 1v2.5M12 20.5V23M1 12h2.5m17 0H23M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.7A9 9 0 0 1 9.3 3.2a9 9 0 1 0 11.5 11.5Z"/></symbol>
+    <symbol id="i-rain" viewBox="0 0 24 24"><path d="M5 15a4 4 0 0 1 0-8 6 6 0 0 1 11.3-1.6A5 5 0 0 1 19 15M9 13l-2 6m7-6-3 9m7-9-2 6"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1 0-4m14 9-4 1v4M3 14l4 1v4m14-9-4-1V5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9.6 3 .6-1h3.6l.8 2.35 2.12 1.18L19 5l2.22 3.34-1.72 2.19v2.92l1.72 2.2L19 19l-2.28-.53-2.12 1.18-.8 2.35h-3.6l-.8-2.35-2.12-1.18L5 19l-2.22-3.35 1.72-2.2v-2.92L2.78 8.34 5 5l2.28.53L9.4 4.35Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  </svg>
+  <script type="module" src="/js/site.js"></script>
 </body>
 </html>
