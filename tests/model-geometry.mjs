@@ -235,7 +235,8 @@ test('实景书架、书案、挂轴和茶席均可点选，书册来自真实�
   const camera = lens('room', 1280, 720);
   room.update(autumn, camera, 1, 1 / 60);
   room.scene.updateMatrixWorld(true);
-  for (const id of ['diary', 'works', 'art', 'rest', 'natume', 'journal:' + index[0].slug]) {
+  const journals = index.slice(0, 9).map((post) => 'journal:' + post.slug);
+  for (const id of ['diary', 'works', 'art', 'rest', 'natume', ...journals]) {
     const obj = room.targets.find((m) => m.userData.id === id);
     assert.ok(obj, id);
     assert.equal(pickAt(camera, obj, room.targets)?.userData.id, id);

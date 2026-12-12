@@ -18,7 +18,7 @@ const fmtDate=(ts)=>{const d=new Date(ts*1000);return `${d.getFullYear()}-${Stri
 export async function renderGuestbook(host) {
   host.innerHTML=[
     '<section class="guestbook"><header class="gb-head"><h2>'+ENVELOPE+'河边留言簿</h2>',
-    '<p class="gb-intro">路过的小伙伴，留句话吧。我会时不时回来看看。</p></header>',
+    '<p class="gb-intro">你在院子里发现了什么？也欢迎写下想和我聊的事。</p></header>',
     '<div class="gb-body">',
     '<form id="gb-form" class="gb-form"><label for="gb-name">怎么称呼你？</label>',
     '<input id="gb-name" maxlength="32" required placeholder="你的昵称" autocomplete="nickname">',

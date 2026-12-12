@@ -528,10 +528,10 @@ export function study() {
   function addBooks(entries) {
     const editions = new Blocks();
     entries.slice(0, 9).forEach((post, i) => {
-      const x = 0.29 - i * 0.074;
-      editions.add(x, 3.305, 0, 0.066, 0.297, 0.24, colors[(i + 2) % colors.length]);
-      editions.add(x, 3.359, 0.125, 0.037, 0.125, 0.013, 0xf8eaca);
-      targets.push(target(shelf, 'journal:' + post.slug, post.title, x, 3.305, 0, 0.074, 0.314, 0.289));
+      const x = 0.29 - i * 0.124;
+      editions.add(x, 3.305, 0, 0.115, 0.297, 0.24, colors[(i + 2) % colors.length]);
+      editions.add(x, 3.359, 0.125, 0.059, 0.125, 0.013, 0xf8eaca);
+      targets.push(target(shelf, 'journal:' + post.slug, post.title, x, 3.305, 0.127, 0.124, 0.3, 0.021));
     });
     if (entries.length) editions.build(shelf);
   }
