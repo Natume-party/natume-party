@@ -79,18 +79,18 @@ export function createSky(scene) {
       const altitude = Math.sin(((hour - 6) * Math.PI) / 12);
       const day = ease(clamp((altitude + 0.196) / 0.43, 0, 1)),
         night = 1 - day;
-      const dusk = Math.exp(-Math.pow((altitude - 0.128) * 4.55, 2)) * (rain ? 0.27 : 1);
+      const dusk = Math.exp(-Math.pow((altitude - 0.162) * 4.38, 2)) * (rain ? 0.27 : 1);
       const dir = Math.cos(((hour - 6) * Math.PI) / 12);
       uniforms.zenith.value
         .copy(light.deep)
         .lerp(light.day, day)
         .lerp(light.grey, rain ? 0.69 * day : 0)
-        .lerp(light.dusk, dusk * 0.52);
+        .lerp(light.dusk, dusk * 0.745);
       uniforms.horizon.value
         .copy(light.moon)
         .lerp(light.mist, day)
         .lerp(light.rain, rain ? 0.56 * day : 0)
-        .lerp(light.warm, dusk * 0.88);
+        .lerp(light.warm, dusk * 0.922);
       const glancing = 0.502 + 0.195 * Math.max(0, altitude);
       uniforms.sunlight.value.set(0.761 * dir, 0.093 + Math.abs(altitude) * glancing, -0.961).normalize();
       uniforms.cloudy.value = Number(rain);
@@ -109,10 +109,14 @@ export function createSky(scene) {
         .lerp(light.noon, day)
         .lerp(light.warm, Math.min(1, dusk * 0.79 + day * 0.39));
       sun.intensity = lerp(0.841, 4.48, day) * (rain ? 0.247 : 1) * (season === 'winter' ? 0.807 : 1);
-      hemi.color.copy(light.blue).lerp(light.sky, day);
+      hemi.color.copy(light.blue).lerp(light.sky, day * (1 - 0.41 * dusk));
       hemi.groundColor.copy(light.nightFloor).lerp(light.bounce, day);
       hemi.intensity = (0.9 + day * 0.887) * (rain ? 0.924 : 1);
-      edge.intensity = 0.22 + day * 1.056;
+      edge.intensity = 0.22 + day * (1.056 - 0.52 * dusk);
+      edge.color
+        .copy(light.sky)
+        .lerp(light.noon, 0.708)
+        .lerp(light.warm, dusk * 0.548);
       return night;
     },
   };

@@ -321,6 +321,13 @@ export function landscape(scene) {
       bamboo(grove, u, GROUND, v, height * (0.43 + 0.61 * rear()), 0.83, rear);
     }
   }
+  const bankBamboo = random(204);
+  for (let j = 0; j < 34; j++) {
+    const x = 13.624 + bankBamboo() * 5.27;
+    const z = 5.96 + (x - 13.624) * 1.126 + (j % 2 ? 1 : -1) * (1.55 + bankBamboo() * 1.827);
+    const height = hills.sample(x, z).y;
+    bamboo(grove, x, height - 0.074, z, 2.073 + bankBamboo() * 2.562, 0.917, bankBamboo);
+  }
   const stalks = grove.build(scene);
   const foliageMat = stalks.material;
   stalks.material = foliageMat.clone();

@@ -12,7 +12,8 @@ import { lighting } from './lighting.js';
 import { createSky } from './sky.js';
 import { makeRiver } from './river.js';
 import { orchard } from './orchard.js';
-import { garden } from './garden.js';
+import { garden, CROPS, GARDEN_KEY, GROW_MS, loadGarden, newGarden, stage, tend } from './garden.js';
+export const gardenModel = { CROPS, GARDEN_KEY, GROW_MS, loadGarden, newGarden, stage, tend };
 import { countryside } from './weather.js';
 import { study } from './study.js';
 import { scholar } from './scholar.js';
@@ -48,7 +49,8 @@ export function createWorld(state, api) {
   document.getElementById('app').append(canvas);
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    renderer.setAnimationLoop(null);
+    stopped = true;
+    stopDrawing();
     api.fail();
   });
   const scene = new THREE.Scene();
@@ -116,10 +118,49 @@ export function createWorld(state, api) {
     realWidth = 0,
     realHeight = 0,
     pointerStart = null;
-  const changed = () => {
+  let pending = 0,
+    timer = 0,
+    stopped = false;
+  function stopDrawing() {
+    clearTimeout(timer);
+    cancelAnimationFrame(pending);
+    pending = lastTime = 0;
+  }
+  function requestDraw() {
+    if (pending || stopped || document.hidden) return;
+    clearTimeout(timer);
+    pending = requestAnimationFrame(animate);
+  }
+  function animate(now) {
+    pending = 0;
+    if (stopped || document.hidden || api.reading()) {
+      lastTime = 0;
+      return;
+    }
+    frame(now);
+    if (!state.reduce || transition || flight) {
+      requestDraw();
+      return;
+    }
+    if (pending) return;
+    const growing = state.garden.beds.some((b) => b?.watered && Date.now() - b.watered < 35000);
+    const angling = active === 'fishing' && (state.fishing === 'wait' || state.fishing === 'bite');
+    if (angling || growing || tree.hasDrops()) {
+      timer = setTimeout(requestDraw, angling ? 100 : 500);
+    } else {
+      lastTime = 0;
+      if (state.realtime) timer = setTimeout(requestDraw, 60100 - (Date.now() % 60000));
+    }
+  }
+  controls.addEventListener('change', () => {
+    if (state.reduce) water.invalidate();
+    requestDraw();
+  });
+  function changed() {
     renderer.shadowMap.needsUpdate = true;
     water.invalidate();
-  };
+    requestDraw();
+  }
   function quality(mode) {
     low = mode === 'low';
     const rate = low ? 1 : mode === 'high' ? 2 : 1.55;
@@ -217,6 +258,7 @@ export function createWorld(state, api) {
     renderer.setSize(w, h);
     if (change && !handMoved) frameCamera(active);
     else projection(frameFor(active, innerWidth, innerHeight));
+    requestDraw();
   }
   function goTo(view, restore) {
     active = view;
@@ -261,6 +303,7 @@ export function createWorld(state, api) {
         texture.colorSpace = THREE.SRGBColorSpace;
         room.artwork.map = texture;
         room.artwork.needsUpdate = true;
+        requestDraw();
       });
     }
     const throughDoor = view === 'room' || active === 'room';
@@ -357,7 +400,11 @@ export function createWorld(state, api) {
     const hits = ray.intersectObjects(objects, false);
     if (fruit.length) ray.intersectObjects(fruit, false, hits);
     for (const item of hits) {
-      if (!clearLine(item.point, item.object.userData.id)) continue;
+      const { id } = item.object.userData;
+      if (!clearLine(item.point, id)) continue;
+      if (id === 'rest' && visitors.cat.pose.rest > 0 && hits.some((h) => h.object.parent === visitors.cat.root))
+        continue;
+      if (touch && active === 'room' && id.startsWith('journal:')) return { id: 'diary' };
       return item.object.userData;
     }
     if (!touch) return null;
@@ -431,8 +478,10 @@ export function createWorld(state, api) {
         changed();
         return;
       case 'fruit':
-        if (tree.collect(item?.date ?? tree.fruitHits()[0]?.userData.date)) api.collect();
-        else api.toast('先摇一摇枣树，等枣子落地。');
+        if (tree.collect(item?.date ?? tree.fruitHits()[0]?.userData.date)) {
+          api.collect();
+          changed();
+        } else api.toast('先摇一摇枣树，等枣子落地。');
         return;
       case 'boat':
         if (water.tap(performance.now() / 1000, state.season === 'winter')) api.latest();
@@ -440,12 +489,11 @@ export function createWorld(state, api) {
         return;
     }
   }
-  function frame(now, force = false) {
-    if (!force && api.reading() && now - lastTime < 100) return;
+  function frame(now) {
     const raw = lastTime ? Math.max(0, (now - lastTime) / 1000) : 0;
     const dt = Math.min(raw, 0.074);
     lastTime = now;
-    if (state.quality === 'auto' && !low && raw > 0 && !api.reading()) {
+    if (state.quality === 'auto' && !state.reduce && !low && raw > 0 && !api.reading()) {
       sample += Math.min(raw, 0.25);
       frames++;
       if (sample > 7) {
@@ -453,7 +501,8 @@ export function createWorld(state, api) {
         sample = frames = 0;
       }
     }
-    t += dt;
+    const elapsed = state.reduce ? Math.min(raw, 1) : dt;
+    t += elapsed;
     api.tick(now);
     if (transition) crossing(now);
     if (currentSeason !== state.season) setSeason();
@@ -492,7 +541,7 @@ export function createWorld(state, api) {
     person.update(t, dt, state.reduce);
     person.cast(active === 'fishing' ? state.fishing : null, t, state.reduce);
     land.hut.update(state, night, opening);
-    tree.update(t, dt, state.reduce);
+    tree.update(t, elapsed, state.reduce);
     person.rod.float.getWorldPosition(bobber);
     water.update(state, state.reduce ? 0 : t, state.reduce ? 0 : dt, night, bobber);
     controls.update();
@@ -521,7 +570,7 @@ export function createWorld(state, api) {
     changed();
   }
   function capture() {
-    frame(performance.now(), true);
+    frame(performance.now());
     canvas.toBlob((blob) => {
       if (!blob) {
         api.toast('画面保存失败，请重试。');
@@ -538,15 +587,14 @@ export function createWorld(state, api) {
   fit();
   addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => {
-    lastTime = 0;
-    renderer.setAnimationLoop(document.hidden ? null : frame);
+    stopDrawing();
     if (!document.hidden) updateGarden();
   });
   frame(performance.now());
-  renderer.setAnimationLoop(frame);
   function addBooks(entries) {
     books = entries;
     room?.addBooks(entries);
+    requestDraw();
   }
   return {
     navigate,
@@ -558,7 +606,10 @@ export function createWorld(state, api) {
     quiet,
     changed,
     addBooks,
-    selectBed: field.select,
+    selectBed(i) {
+      field.select(i);
+      requestDraw();
+    },
     waterBed: field.water,
   };
 }

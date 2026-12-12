@@ -13,7 +13,19 @@ import { scholar } from '../public/js/scholar.js';
 import { animals } from '../public/js/animals.js';
 import { aqueduct, piers, route, LEDGE } from '../public/js/aqueduct.js';
 import { onPath } from '../public/js/walks.js';
-import { BOUNDARY, margin, FIELD, WATER, HOUSE, TREE, MOON, PAVILION, POND, TEA } from '../public/js/layout.js';
+import {
+  BOUNDARY,
+  margin,
+  FIELD,
+  WATER,
+  HOUSE,
+  TREE,
+  BENCH,
+  MOON,
+  PAVILION,
+  POND,
+  TEA,
+} from '../public/js/layout.js';
 import { nearShore, tributary } from '../public/js/valley.js';
 import { waterworks } from '../public/js/waterworks.js';
 import { markdown } from '../public/js/hut.js';
@@ -238,6 +250,15 @@ test('实景书架、书案、挂轴和茶席均可点选，书册来自真实�
   room.update(autumn, camera, 1, 1 / 60);
   room.scene.updateMatrixWorld(true);
   const journals = index.slice(0, 9).map((post) => 'journal:' + post.slug);
+  for (const [w, h] of [...sizes, [360, 800], [375, 812], [412, 915], [393, 852]]) {
+    const view = lens('room', w, h);
+    for (const id of journals) {
+      const book = room.targets.find((m) => m.userData.id === id);
+      const point = at(view, book);
+      assert.ok(((point.x + 1) * w) / 2 >= 16, w + ' 书脊出界 ' + id);
+      assert.equal(pickAt(view, book, room.targets)?.userData.id, id);
+    }
+  }
   for (const id of ['diary', 'works', 'art', 'rest', 'natume', ...journals]) {
     const obj = room.targets.find((m) => m.userData.id === id);
     assert.ok(obj, id);
@@ -581,6 +602,43 @@ test('河边七只动物可以分别点选，响应只作用在选中的动物�
       );
     });
   });
+});
+
+test('小黄狗会在门前休息，三花猫跳上椅面并在读书或雨雪时让位', () => {
+  const pets = animals(new THREE.Scene());
+  for (let frame = 0; frame < 300; frame++) {
+    pets.update(1 / 30, autumn, 0);
+    if (frame === 49) assert.ok(pets.puppy.pose.rest > 0.99);
+  }
+  const cat = pets.cat;
+  assert.equal(cat.pose.rest, 1);
+  assert.ok(Math.abs(cat.root.position.x - BENCH.x) < 1e-5);
+  assert.ok(Math.abs(cat.root.position.y - GROUND - 0.479) < 1e-5);
+  const resting = cat.root.position.clone();
+  pets.update(1 / 30, { ...autumn, reduce: true }, 0);
+  assert.ok(resting.equals(cat.root.position));
+  pets.update(1 / 30, { ...autumn, hour: 12 }, 0);
+  assert.ok(cat.root.position.y < GROUND + 0.055);
+  for (const state of [
+    { ...autumn, hour: 13 },
+    { ...autumn, rain: true },
+    { ...autumn, season: 'winter' },
+  ]) {
+    for (let i = 0; i < 550; i++) {
+      pets.update(1 / 30, state, 0);
+      assert.ok(cat.root.position.y < GROUND + 0.055);
+    }
+  }
+});
+test('减少动态下摇枣可立即拾取，倒计时结束后落枣复位', () => {
+  const fruit = orchard(new THREE.Scene());
+  fruit.season('autumn');
+  fruit.shakeTree('autumn', true);
+  assert.equal(fruit.fruitHits().length, 2);
+  assert.ok(fruit.collect(fruit.fruitHits()[0].userData.date));
+  assert.ok(fruit.hasDrops());
+  for (let i = 0; i < 40; i++) fruit.update(i / 2, 0.5, true);
+  assert.equal(fruit.hasDrops(), false);
 });
 
 test('渡槽主跨与阀门从首页可点按，闸室高点和跌水在独立镜头中可见', () => {

@@ -86,10 +86,14 @@ export function chicken(parent, variant) {
     const speed = reduce ? 0 : clamp(pace, 0, 0.86);
     const walk = ease(clamp(speed / 0.19, 0, 1));
     stride = (stride + (dt * speed * TAU) / 0.23) % TAU;
-    const phase = time % 5.6;
+    const period = variant ? 5.18 : 5.81;
+    const phase = time % period;
+    const beat = Math.floor(time / period);
     const dip = ease(clamp((0.31 - Math.abs(phase - 1.1)) / 0.245, 0, 1));
-    const second = ease(clamp((0.26 - Math.abs(phase - 1.8)) / 0.213, 0, 1));
-    const peck = (1 - walk) * Math.max(dip + second, response);
+    const delay = 1.826 + 0.123 * Math.sin(beat * 2.42 + variant);
+    const second = ease(clamp((0.26 - Math.abs(phase - delay)) / 0.213, 0, 1));
+    const third = beat % 3 === variant ? ease(clamp((0.23 - Math.abs(phase - 2.673)) / 0.204, 0, 1)) : 0;
+    const peck = (1 - walk) * Math.max(dip, second, third, response);
     const bounce = walk * 0.009 * Math.sin(stride) ** 2;
     feet.forEach((leg, i) => {
       const step = stride + Math.PI * i;
@@ -102,7 +106,7 @@ export function chicken(parent, variant) {
     neck.position.set(0, 0.218 + bounce - 0.009 * peck, 0.082 + walk * 0.013 * Math.sin(2 * stride));
     neck.rotation.set(
       1.636 * peck + 0.047 * walk * Math.cos(2 * stride),
-      (1 - peck) * 0.23 * Math.sin(time * 1.96),
+      (1 - peck) * 0.23 * Math.sin(time * 1.96) + peck * 0.247 * Math.sin(beat * 4.3 + phase * 3.4),
       0,
       'YXZ',
     );

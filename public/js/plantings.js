@@ -4,10 +4,10 @@ import { GROUND } from './layout.js';
 import { onPath } from './walks.js';
 
 const crownColors = {
-  spring: [0xa8c561, 0xf7c6b2],
-  summer: [0x76a453, 0x49794d],
-  autumn: [0xe5b544, 0xbf6336],
-  winter: [0xd2e1ea, 0xe4eef6],
+  spring: [0xa8c561, 0xf7c6b2, 0x93bc58, 0x46745b],
+  summer: [0x76a453, 0x49794d, 0x649743, 0x306353],
+  autumn: [0xe5b544, 0xbf6336, 0x93a649, 0x3c6551],
+  winter: [0xd2e1ea, 0xe4eef6, 0xc5d0cb, 0x416252],
 };
 const slate = [0x667072, 0x8a908a, 0x707a73, 0x969989];
 const bark = [0x594331, 0x65503e, 0x4f4032];
@@ -61,6 +61,115 @@ function shadeTree(b, leaves, snow, rng, x, z, height) {
         );
       }
       snow.add(tip.x, tip.y + 0.038, tip.z, scale * 0.17, 0.054, scale * 0.157, 0xe4edf3);
+    }
+  }
+}
+
+function willow(trunk, leaves, snow, rng, x, z, h) {
+  const point = (dx, f, dz) => vec(x + dx, h * f, z + dz);
+  const stem = [
+    point(0, -0.03, 0),
+    point(-0.13, 0.183, 0.044),
+    point(-0.38, 0.41, -0.047),
+    point(-0.296, 0.638, 0.028),
+    point(-0.616, 0.821, -0.038),
+  ];
+  for (let i = 1; i < stem.length; i++) {
+    const w = 0.393 - i * 0.057;
+    trunk.beam(stem[i - 1], stem[i], w, w * 0.96, pick(rng, bark));
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.4,
+      r = 0.63 + rng() * 1.34;
+    const y = 0.616 + rng() * 0.297;
+    const base = stem[(i % 2) + 2],
+      joint = point(-0.37 + Math.cos(a) * r * 0.52, y, Math.sin(a) * r * 0.48);
+    const tip = point(-0.665 + Math.cos(a) * r, y + 0.134, Math.sin(a) * r);
+    trunk.beam(base, joint, 0.108, 0.12, 0x584839);
+    trunk.beam(joint, tip, 0.069, 0.074, 0x67533e);
+    snow.beam(joint.clone().add(vec(0, 0.04, 0)), tip.clone().add(vec(0, 0.04, 0)), 0.075, 0.07, 0xe1ebed);
+    for (let k = 0; k < 9; k++) {
+      const th = a + (rng() - 0.5) * 2.61;
+      const spread = 0.22 + rng() * 0.655;
+      const start = joint.clone().lerp(tip, 0.47 + 0.53 * rng());
+      const end = start.clone().add(vec(spread * Math.cos(th), 0.115 + rng() * 0.322, spread * Math.sin(th)));
+      trunk.beam(start, end, 0.032, 0.032, 0x75683c);
+      const length = 0.792 + rng() * 1.91;
+      const n = Math.ceil(length / 0.174);
+      for (let j = 0; j <= n; j++) {
+        const t = j / n,
+          bend = 0.586 * Math.sin(t * 2.08) + 0.228 * t;
+        const u = end.x + Math.cos(th) * bend,
+          v = end.z + Math.sin(th) * bend;
+        const w = (0.062 + rng() * 0.057) * (1 - 0.48 * t);
+        leaves.add(
+          u,
+          end.y - length * t,
+          v,
+          w,
+          0.193,
+          w * 0.61,
+          tint(0xffffff, 0.676 + 0.469 * t + rng() * 0.35),
+          -0.172,
+          th,
+          0.21 * Math.sin(th + j),
+        );
+        if (j > 2 && j % 2)
+          leaves.add(
+            u + 0.042 * Math.cos(th + j),
+            end.y - length * t - 0.031,
+            v + 0.045 * Math.sin(th + j),
+            w * 0.74,
+            0.162,
+            w * 0.417,
+            0xbec8a3,
+            0.312,
+            th + j,
+            0.539,
+          );
+        if (j < 4)
+          leaves.add(
+            u - 0.054,
+            end.y + 0.044 - length * t,
+            v,
+            0.277,
+            0.108,
+            0.205,
+            tint(0xffffff, 0.61 + rng() * 0.432),
+            0.329,
+            th,
+            0,
+          );
+      }
+    }
+  }
+}
+
+function pine(trunk, leaves, snow, rng, x, z, h) {
+  let base = vec(x, -0.066, z);
+  for (let i = 0; i < 7; i++) {
+    const tip = vec(x + 0.427 * Math.sin(i * 1.27) + i * 0.13, (h * (i + 1)) / 7, z + 0.278 * Math.cos(i));
+    const w = 0.311 - i * 0.032;
+    trunk.beam(base, tip, w, w, pick(rng, bark));
+    base = tip;
+    if (i < 2) continue;
+    const a = i * 2.4,
+      reach = (7 - i) * 0.337;
+    const elbow = tip.clone().add(vec(reach * Math.cos(a), 0.194, reach * Math.sin(a)));
+    trunk.beam(tip, elbow, w * 0.63, w * 0.67, 0x524738);
+    for (let j = 0; j < 4; j++) {
+      const u = elbow.x + 0.635 * Math.cos(j * 1.573),
+        v = elbow.z + 0.635 * Math.sin(j * 1.573);
+      trunk.beam(elbow, vec(u, elbow.y + 0.284, v), 0.067, 0.067, 0x524738);
+      for (let k = 0; k < 30; k++) {
+        const r = rng() * 0.811,
+          theta = rng() * TAU;
+        const px = u + Math.cos(theta) * r,
+          pz = v + Math.sin(theta) * r;
+        const y = elbow.y + 0.518 - 0.34 * r + rng() * 0.156;
+        leaves.add(px, y, pz, 0.352, 0.214, 0.339, tint(0xffffff, 0.729 + 0.62 * rng()), 0.119, theta, -0.041);
+        if (k % 3 === 0) snow.add(px, y + 0.123, pz, 0.354, 0.081, 0.339, 0xe5edf3, 0.119, theta, -0.041);
+      }
     }
   }
 }
@@ -130,15 +239,17 @@ export function plantings(root) {
   const trees = [];
   for (const [x, z, h, palette] of [
     [-12.76, -5.636, 4.535, 0],
-    [-14.264, -13.454, 3.855, 1],
+    [-14.264, -13.454, 4.376, 3],
     [-8.115, -27.352, 4.942, 1],
     [-0.368, -29.351, 4.226, 0],
     [4.357, -18.81, 3.51, 0],
+    [10.354, -0.896, 4.127, 2],
   ]) {
     const trunk = new Blocks(),
       leaves = new Blocks(),
       snow = new Blocks();
-    shadeTree(trunk, leaves, snow, rng, x, z, h);
+    const drawTree = palette === 2 ? willow : palette === 3 ? pine : shadeTree;
+    drawTree(trunk, leaves, snow, rng, x, z, h);
     const model = group(root, 0, 0, 0);
     const wood = blockSurface();
     trunk.build(model, wood);
@@ -193,7 +304,7 @@ export function plantings(root) {
     season(s) {
       const winter = s === 'winter';
       for (const { crown, frost, palette } of trees) {
-        crown.visible = !winter;
+        crown.visible = !winter || palette === 3;
         frost.visible = winter;
         crown.material.color.set(crownColors[s][palette]);
       }
@@ -207,8 +318,9 @@ export function plantings(root) {
         shadow.material.opacity = 0.476 * opacity;
         for (const surface of [wood, crown.material]) {
           surface.opacity = opacity;
-          if (surface.transparent === opacity < 1) continue;
-          surface.transparent = opacity < 1;
+          const fading = opacity < 1;
+          if (surface.transparent === fading) continue;
+          surface.transparent = fading;
           surface.needsUpdate = true;
         }
       }

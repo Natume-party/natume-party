@@ -6,16 +6,32 @@ const rocks = [0x71746b, 0x838678, 0x9d998c, 0x626c67];
 const sand = 0x9c9174;
 
 function landing(b, rng) {
-  for (let i = 0; i < 21; i++) {
+  const start = nearShore(8.353) + 0.69;
+  const lane = (i) => start + i * 0.261 + 0.32 * Math.sin(i * 0.481);
+  for (let i = 0; i < 43; i++) {
     const x = 8.357 + i * 0.221,
-      z = nearShore(8.353) + 0.69 + i * 0.261 + 0.32 * Math.sin(i * 0.481);
-    const angle = 0.46 + 0.19 * Math.sin(i * 0.326);
-    const y = Math.max(0.56, elevation(x, z) + 0.027);
-    for (let s = -1; s <= 1; s++) {
-      const px = x + 0.339 * s * Math.cos(angle),
-        pz = z - 0.339 * s * Math.sin(angle);
+      z = lane(i);
+    const angle = Math.atan2(0.442, lane(i + 1) - lane(i - 1));
+    const run = Math.hypot(0.221, (lane(i + 1) - lane(i - 1)) / 2);
+    const width = i < 24 ? 0.332 : 0.307;
+    const thickness = i < 26 ? 0.142 : 0.314;
+    for (let side = -1; side <= 1; side++) {
+      const px = x + width * side * Math.cos(angle),
+        pz = z - width * side * Math.sin(angle);
       if (pz < nearShore(px) - 0.072) continue;
-      b.add(px, y - 0.064, pz, 0.335, 0.139, 0.369, tint(0xb9b4aa, 0.827 + 0.22 * rng()), 0, angle, 0);
+      const y = Math.max(0.565, elevation(px, pz) + 0.071);
+      b.add(
+        px,
+        y - thickness / 2,
+        pz,
+        width - 0.008,
+        thickness,
+        run + 0.006,
+        tint(0xb9b4aa, 0.827 + 0.22 * rng()),
+        0,
+        angle,
+        0,
+      );
     }
   }
   for (let s = 0; s < 4; s++) {

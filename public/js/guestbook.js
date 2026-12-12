@@ -1,5 +1,6 @@
 // Natume guestbook: visitor content is always inserted as text, never HTML.
 let adminKey = '';
+let visitorForm;
 const make = (tag, cls='', value='') => {
   const e=document.createElement(tag);
   if(cls)e.className=cls;
@@ -15,6 +16,41 @@ async function api(path='',options={}) {
 const jsonHeaders={'Content-Type':'application/json'};
 const ENVELOPE='<svg class="gb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="1.6"/><path d="M3.6 7.2 12 12.9l8.4-5.7"/></svg>';
 const fmtDate=(ts)=>{const d=new Date(ts*1000);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+function feedback(node, message, success = false) {
+  node.textContent = message;
+  node.classList.toggle('ok', success);
+}
+
+function attachForm(slot) {
+  if (visitorForm) {
+    slot.replaceWith(visitorForm);
+    return;
+  }
+  visitorForm = slot;
+  const author = slot.querySelector('#gb-name'),
+    message = slot.querySelector('#gb-msg');
+  const status = slot.querySelector('#gb-status'),
+    button = slot.querySelector('button[type=submit]');
+  slot.addEventListener('input', () => feedback(status, ''));
+  slot.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    author.readOnly = message.readOnly = true;
+    feedback(status, '正在投递…');
+    try {
+      const body = JSON.stringify({ author: author.value.trim(), message: message.value.trim() });
+      const result = await api('', { method: 'POST', headers: jsonHeaders, body });
+      slot.reset();
+      feedback(status, result.notice, true);
+    } catch (err) {
+      feedback(status, err.message);
+    } finally {
+      author.readOnly = message.readOnly = button.disabled = false;
+    }
+  });
+}
+
 export async function renderGuestbook(host) {
   host.innerHTML=[
     '<section class="guestbook"><header class="gb-head"><h2>'+ENVELOPE+'河边留言簿</h2>',
@@ -24,7 +60,7 @@ export async function renderGuestbook(host) {
     '<input id="gb-name" maxlength="32" required placeholder="你的昵称" autocomplete="nickname">',
     '<label for="gb-msg">想说些什么？</label>',
     '<textarea id="gb-msg" maxlength="500" rows="3" required placeholder="给 Natume 留一句话…"></textarea>',
-    '<small>留言审核后公开，请勿留下手机号、住址等私人资料。</small>',
+    '<small>留言审核后公开。切换栏目会保留草稿，刷新网页后清空。请勿填写私人资料。</small>',
     '<button type="submit">投进信箱 ↗</button><p id="gb-status" role="status"></p></form>',
     '<section class="gb-letters"><div class="gb-head-row"><h3>河边的来信</h3>',
     '<button type="button" id="gb-refresh">刷新</button></div>',
@@ -37,8 +73,9 @@ export async function renderGuestbook(host) {
     '<div id="gb-owner-list"></div><button type="button" id="gb-logout" hidden>退出管理</button>',
     '</details></section>'
   ].join('');
-  const $=q=>host.querySelector(q),list=$('#gb-list'),status=$('#gb-status'),adminList=$('#gb-owner-list');
-  const feedback=(node,message,success=false)=>{node.textContent=message;node.classList.toggle('ok',success);};
+  const section=host.querySelector('.guestbook');
+  const $=q=>section.querySelector(q),list=$('#gb-list'),adminList=$('#gb-owner-list');
+  attachForm($('#gb-form'));
   async function refresh() {
     try {
       const {messages}=await api();
@@ -57,16 +94,6 @@ export async function renderGuestbook(host) {
       }
     }catch(e){feedback(list,e.message);}
   }
-  $('#gb-form').addEventListener('submit',async e=>{
-    e.preventDefault();
-    const button=$('#gb-form button');
-    button.disabled=true;feedback(status,'正在投递…');
-    try{
-      const result=await api('',{method:'POST',headers:jsonHeaders,body:JSON.stringify({author:$('#gb-name').value.trim(),message:$('#gb-msg').value.trim()})});
-      feedback(status,result.notice,true);$('#gb-msg').value='';
-    }catch(err){feedback(status,err.message);}
-    finally{button.disabled=false;}
-  });
   $('#gb-refresh').addEventListener('click',refresh);
   async function manage() {
     const data=await api('/admin',{headers:{Authorization:'Bearer '+adminKey}});

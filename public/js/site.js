@@ -1,13 +1,12 @@
 import { fishing, VIEWS, paperLights } from './activities.js';
 import { initHut, diaryEntries } from './hut.js';
 import { Ambience } from './audio.js';
+import { scenes, seasons as SEASONS, readScene, sceneAddress } from './address.js';
 
 const $ = (s) => document.querySelector(s);
 const all = (s) => document.querySelectorAll(s);
 const body = document.body;
 const params = new URLSearchParams(location.search);
-const scenes = ['garden', 'room', 'fishing', 'aqueduct', 'courtyard', 'backyard'];
-const SEASONS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
 const local = () => new Date();
 const monthSeason = () => Object.keys(SEASONS)[Math.floor(((local().getMonth() + 10) % 12) / 3)];
 const storage = {
@@ -28,13 +27,9 @@ const storage = {
   },
 };
 const follows = storage.read('natume.clock') === 'local';
-const seasonParam = params.get('season');
-const hourParam = Number(params.get('hour') ?? NaN);
+const defaults = { season: follows ? monthSeason() : 'autumn', realtime: follows };
 const state = {
-  season: Object.hasOwn(SEASONS, seasonParam) ? seasonParam : follows ? monthSeason() : 'autumn',
-  hour: Number.isFinite(hourParam) ? Math.max(0, Math.min(1439 / 60, hourParam)) : 8.5,
-  realtime: params.get('hour') === 'local' || (!params.has('hour') && follows),
-  rain: params.get('weather') === 'rain',
+  ...readScene(params, defaults),
   festive: paperLights(local()),
   reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
   quality: ['low', 'high'].includes(params.get('quality')) ? params.get('quality') : 'auto',
@@ -56,8 +51,11 @@ const card = $('#card'),
   toastEl = $('#toast'),
   toolTip = $('#tip');
 const audio = new Ambience();
-const hut = initHut();
-const books = diaryEntries().catch(() => []);
+let loadingWorld, shelf;
+const hut = initHut(() => {
+  if (!world) startWorld();
+  else world.changed();
+});
 const cast = fishing({
   signal: () => audio.pop(),
   catchFish() {
@@ -75,6 +73,7 @@ const cast = fishing({
       caught: ['再抛一竿', '鱼儿已放回河里。共钓到 ' + fish + ' 尾。'],
     }[phase];
     state.fishing = phase;
+    world?.changed();
     if (state.view !== 'fishing') return;
     $('#journey').textContent = action;
     $('#journey').classList.toggle('bite', phase === 'bite');
@@ -278,7 +277,13 @@ function listPlaces() {
   $('#places').replaceChildren(...places.map(([id, label]) => button(label, () => act(id))));
 }
 function navigate(view, resetFrame = false) {
-  if (!world) return;
+  const url = sceneAddress(location.href, { ...state, view });
+  if (url.href !== location.href) history.pushState(null, '', url);
+  if (card.open) card.close();
+  if (world) enterView(view, resetFrame);
+  else startWorld();
+}
+function enterView(view, resetFrame) {
   const last = state.view;
   quiet(false);
   state.view = view;
@@ -290,6 +295,7 @@ function navigate(view, resetFrame = false) {
   $('#journey').textContent = view === 'river' ? '走进书斋' : '回到河边';
   $('#garden-entry').hidden = view === 'garden';
   $('#lookout').hidden = view !== 'river';
+  $('#shelf-entry').hidden = view !== 'room';
   const overview = $('#overview');
   const rear = view === 'courtyard';
   overview.hidden = !['river', 'courtyard', 'backyard'].includes(view);
@@ -303,26 +309,33 @@ function navigate(view, resetFrame = false) {
     $('#patches').children[bed].focus({ preventScroll: true });
   } else showPanel(null);
   listPlaces();
-  syncLink();
+  if (view === 'room')
+    shelf ??= diaryEntries()
+      .then((entries) => world.addBooks(entries))
+      .catch(() => {
+        shelf = null;
+      });
   if (!resetFrame && (view === 'aqueduct' || view === 'courtyard' || view === 'backyard'))
     $('#journey').focus({ preventScroll: true });
   else if (last === 'aqueduct' && view === 'river') $('#lookout').focus({ preventScroll: true });
 }
 function syncLink() {
-  const url = new URL(location.href);
-  if (state.view === 'river') url.searchParams.delete('view');
-  else url.searchParams.set('view', state.view);
-  url.searchParams.set('season', state.season);
-  if (state.rain) url.searchParams.set('weather', 'rain');
-  else url.searchParams.delete('weather');
-  if (state.realtime) url.searchParams.set('hour', 'local');
-  else url.searchParams.set('hour', String(Math.round(state.hour * 60000) / 60000));
-  if (url.href !== location.href) history.replaceState(null, '', url);
+  const next = sceneAddress(location.href, state);
+  if (next.href !== location.href) history.replaceState(null, '', next);
+  world?.changed();
+}
+function restoreLocation() {
+  const { view, ...settings } = readScene(new URLSearchParams(location.search), defaults);
+  Object.assign(state, settings);
+  refreshClock();
+  if (world && state.view !== view) enterView(view, true);
+  const reading = hut.sync();
+  if (!reading) startWorld();
+  world?.changed();
 }
 function preset(key) {
   const v = VIEWS[key];
-  if (!v || !world) return;
-  if (card.open) card.close();
+  if (!v) return;
   state.season = v.season;
   state.rain = v.rain;
   state.hour = v.hour;
@@ -428,18 +441,18 @@ function fail() {
 }
 $('#card-content').addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="/?"]');
-  if (!world || !a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   const query = new URL(a.href).searchParams;
   const scene = query.get('view'),
     season = query.get('season');
   if (!Object.hasOwn(VIEWS, season) && !scenes.includes(scene)) return;
   e.preventDefault();
+  const { view, ...settings } = readScene(query, { season: state.season, realtime: state.realtime });
   if (Object.hasOwn(VIEWS, season)) {
-    preset(season);
-    return;
+    Object.assign(state, settings);
+    refreshClock();
   }
-  card.close();
-  navigate(scene);
+  navigate(view, !!season);
 });
 $('#brand').onclick = () => {
   showPanel(null);
@@ -462,6 +475,7 @@ $('#journey').onclick = () => {
 $('#return').onclick = () => navigate('river');
 $('#garden-entry').onclick = () => navigate('garden');
 $('#lookout').onclick = () => navigate('aqueduct');
+$('#shelf-entry').onclick = () => hut.open('diary');
 $('#overview').onclick = () => navigate(state.view === 'courtyard' ? 'backyard' : 'courtyard');
 $('#field-open').onclick = () => selectBed(bed);
 $('#quiet').onclick = () => quiet(true);
@@ -487,7 +501,6 @@ all('[data-weather]').forEach(
       state.rain = b.dataset.weather === 'rain';
       refreshClock();
       syncLink();
-      world.changed();
     }),
 );
 all('[data-quality]').forEach(
@@ -500,6 +513,7 @@ all('[data-quality]').forEach(
 );
 $('#motion').onclick = () => {
   state.reduce = !state.reduce;
+  world.changed();
   body.classList.toggle('reduced', state.reduce);
   refreshClock();
 };
@@ -507,6 +521,7 @@ $('#time').oninput = (e) => {
   state.realtime = false;
   storage.write('natume.clock', 'manual');
   state.hour = Number(e.currentTarget.value) / 60;
+  world.changed();
   refreshClock();
 };
 $('#time').onchange = syncLink;
@@ -566,14 +581,22 @@ document.addEventListener('pointermove', reveal, { passive: true });
 document.addEventListener('keydown', reveal);
 $('#count').textContent = fruits;
 $('#fish-count').textContent = fish;
-if (hut.initial) hut.open(hut.initial.tab, hut.initial.slug);
+addEventListener('popstate', restoreLocation);
+addEventListener('hashchange', restoreLocation);
 body.classList.toggle('no-ui', params.get('ui') === '0');
 body.classList.toggle('reduced', state.reduce);
 refreshClock();
 listPlaces();
-try {
-  const [engine, field] = await Promise.all([import('./main.js'), import('./garden.js')]);
-  garden = field;
+function startWorld() {
+  if (!loadingWorld)
+    loadingWorld = loadWorld().catch((err) => {
+      console.error('场景初始化失败', err);
+      fail();
+    });
+}
+async function loadWorld() {
+  const engine = await import('./main.js');
+  garden = engine.gardenModel;
   try {
     state.garden = garden.loadGarden(storage.read(garden.GARDEN_KEY));
   } catch {
@@ -594,11 +617,9 @@ try {
       hut.open('diary', d?.slug);
     },
   });
-  books.then((index) => world.addBooks(index));
   body.classList.add('ready');
   $('#loading').hidden = true;
-  if (scenes.includes(params.get('view'))) navigate(params.get('view'), true);
-} catch (err) {
-  console.error('场景初始化失败', err);
-  fail();
+  const { view } = readScene(new URLSearchParams(location.search), defaults);
+  if (view !== 'river') enterView(view, true);
 }
+if (!hut.sync()) startWorld();

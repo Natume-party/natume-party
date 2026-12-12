@@ -222,7 +222,12 @@ export function orchard(scene) {
       d.vx = (x - d.root.position.x) / (flight * 1.192);
       d.vz = (TREE.z + 2.984 - d.root.position.z) / (flight * 1.173);
       d.vy = 0.84;
-      d.rest = false;
+      d.rest = reduce;
+      if (reduce) {
+        d.root.position.set(x, GROUND + 0.093, TREE.z + 2.984);
+        d.root.rotation.z = Math.PI / 2;
+        d.root.scale.setScalar(1.16);
+      }
       d.delay = 18;
       dropped.push(d);
     }
@@ -293,6 +298,7 @@ export function orchard(scene) {
     shakeTree,
     collect,
     update,
+    hasDrops: () => dropped.length > 0,
     fruitHits: () => dropped.filter((d) => d.rest && d.root.visible).map((d) => d.hit),
   };
 }

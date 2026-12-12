@@ -50,9 +50,12 @@ const fragmentShader = `
     float shaft=pow(max(dot(normalize(sunDirection.xz),normalize(reflected.xz)),0.),47.)*max(0.,1.-abs(reflected.y-sunDirection.y));
     float flicker=smoothstep(.63,.868,noise(p*vec2(1.,1.77)+t*1.08+d*.572));
     vec3 base=tint*(.69+noise(pos.xz*1.522)*.265+v*.16);
-    vec3 col=mix(base,reflectionColor,clamp((.097+edge*.614)*(1.-ice*.67),.08,.84));
+    float sunset=(1.-smoothstep(.154,.406,sunDirection.y))*(1.-storm)*light;
+    float reflectedSky=.131+edge*.642+sunset*.116;
+    vec3 col=mix(base,reflectionColor,clamp(reflectedSky*(1.-ice*.67),.08,.84));
     if(ice>.5 && hole>.5)col=mix(vec3(.049,.121,.133)*light,col,smoothstep(.252,.282,length(pos.xz-floatPos)));
-    col+=(sparkle*(.115+2.85*streak)+gloss*.084+flicker*(2.46*shaft+.047))*light*(1.-ice)*vec3(1.,.847,.59);
+    vec3 sunlight=mix(vec3(1.,.859,.682),vec3(1.,.488,.188),sunset);
+    col+=(sparkle*(.102+2.85*streak)+gloss*(.088+.197*sunset)+flicker*(2.46*shaft+.044))*light*(1.-ice)*sunlight;
     col=mix(col,haze,smoothstep(21.,81.,distance(cameraPosition,pos)));
     gl_FragColor=vec4(col,.801+.14*ice);
     #include <tonemapping_fragment>
@@ -123,7 +126,7 @@ export function makeRiver(scene) {
     ice: { value: 0 },
   };
   const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(104, 104),
+    new THREE.PlaneGeometry(242, 242),
     new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -137,7 +140,7 @@ export function makeRiver(scene) {
   water.renderOrder = 2;
   scene.add(water);
   const bottom = new THREE.Mesh(
-    new THREE.PlaneGeometry(104, 104),
+    new THREE.PlaneGeometry(242, 242),
     new THREE.MeshBasicMaterial({ color: 0x457268 }),
   );
   bottom.rotation.x = -Math.PI / 2;

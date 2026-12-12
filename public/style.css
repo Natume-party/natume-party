@@ -140,14 +140,17 @@ h3 {
   justify-items: center;
   gap: 20px;
   font-size: 15px;
-  background: linear-gradient(#c3d5d7, #eef1e8);
-  color: var(--ink);
+  background:
+    linear-gradient(#1633304d, #0e302f8f),
+    url('./content/views/arrival.webp') center/cover;
+  color: var(--ivory);
+  text-shadow: 0 1px 5px #091a18;
   pointer-events: none;
 }
 #loading span {
   height: 40px;
   width: 40px;
-  border: 2px solid #7b948d;
+  border: 2px solid var(--ivory);
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin 1.2s linear infinite;
@@ -539,6 +542,10 @@ noscript p {
 #pictures + a {
   min-height: 44px;
 }
+.md h2,
+.md h3 {
+  text-wrap: balance;
+}
 .md h2 {
   font-size: 23px;
   margin: 0 0 12px;
@@ -557,9 +564,41 @@ noscript p {
 .md li {
   margin: 8px 0;
 }
-.md img {
+.md p:has(> .photo) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+.md .photo {
+  overflow: hidden;
+  border-radius: 7px;
+  background: #1e3c39;
+  aspect-ratio: 8/5;
+}
+.md p:has(> .photo + .photo) .photo {
+  aspect-ratio: 1000/1196;
+}
+.md .photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.md p a:not(.photo),
+.md li a {
   max-width: 100%;
-  height: auto;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+@media (max-width: 365px) {
+  .md h2 {
+    font-size: 21px;
+  }
+  .md p:has(> a + a) {
+    font-size: 15px;
+  }
 }
 .md hr {
   height: 1px;
@@ -601,6 +640,19 @@ noscript p {
 }
 .posts .title {
   color: var(--ivory);
+}
+@media (max-width: 520px) {
+  .md .posts a {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+body:has(#card[open]) #loading {
+  color: transparent;
+}
+body:has(#card[open]) #loading span {
+  visibility: hidden;
 }
 .guestbook,
 .gb-form,
@@ -1066,6 +1118,11 @@ body:has(.popup:not([hidden])) #fish-status {
 
 #lookout {
   padding: 0 14px;
+}
+@media (min-width: 781px) {
+  #shelf-entry {
+    display: none;
+  }
 }
 @media (max-width: 938px) {
   #lookout span,

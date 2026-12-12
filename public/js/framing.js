@@ -7,9 +7,9 @@ export function frameFor(view, w, h) {
   const narrow = a < 0.82;
   if (view === 'room')
     return {
-      at: vec(-0.017, narrow ? 1.523 : 1.624, -0.476),
-      eye: vec(0, 1.974, narrow ? 6.381 : 7.53),
-      fov: clamp((2 * Math.atan(0.46 / Math.max(a, 0.676)) * 180) / Math.PI, 34.25, 68.6),
+      at: vec(narrow ? -0.288 : -0.017, narrow ? 1.59 : 1.624, -0.476),
+      eye: vec(0, 1.974, narrow ? 6.573 : 7.53),
+      fov: clamp((2 * Math.atan((narrow ? 0.371 : 0.46) / a) * 180) / Math.PI, 34.25, 89),
     };
   if (view === 'garden') {
     const side = w > 540 && a >= 1.02;
@@ -36,6 +36,10 @@ export function frameFor(view, w, h) {
       fov: clamp((2 * Math.atan(0.732 / a) * 180) / Math.PI, 51.8, 127.4),
     };
   if (view === 'courtyard') {
+    if (a >= 2.02 || (a >= 1.58 && w > 540 && h <= 550)) {
+      const at = vec(-3.98, 0.5, -13.37);
+      return { at, eye: at.clone().add(vec(25.528, 29.2, 4.936)), fov: clamp(48 + (390 - h) * 0.061, 46, 56) };
+    }
     const controlsHeight = w <= 540 ? 141 : h <= 510 ? 73 : 91;
     const halfHeight = Math.max(0.442 / a, 0.3824 / Math.max(0.33, 1 - (2 * controlsHeight) / h));
     return {

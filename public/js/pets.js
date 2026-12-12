@@ -207,7 +207,9 @@ function animal(parent, cat) {
   const { tail, tip } = plume(part, body, cat);
   const paws = legs(model, cat);
   const apply = build();
-  shade(root, 0, 0, -unit, unit * 22.4, unit * 42.28, 0.36);
+  const contact = shade(root, 0, 0, -unit, unit * 22.4, unit * 42.28, 0.36);
+  const pose = { rest: 0, crouch: 0, air: 0 };
+  const shoulder = new THREE.Vector3();
   const stride = cat ? 20 : 21.8;
   let cycle = 0,
     moving = 0;
@@ -217,37 +219,63 @@ function animal(parent, cat) {
     cycle = reduce ? 0 : (cycle + (speed * dt) / (unit * stride)) % 1;
     moving = reduce ? 0 : moving + (clamp(speed / 0.17, 0, 1) - moving) * (1 - Math.exp(-dt * 19));
     const idle = 1 - moving;
+    const sit = cat ? pose.rest : 0,
+      lie = cat ? 0 : pose.rest;
+    const { air, crouch } = pose;
     const bounce = 0.31 * moving * Math.sin(TAU * (cycle * 2 - 0.16));
-    body.position.y = bounce + idle * 0.167 * Math.sin(time * 2.49);
+    body.position.y = bounce + idle * 0.167 * Math.sin(time * 2.49) + sit * 1.18 - lie * 8.93 - crouch * 3.49;
+    body.position.z = sit * 12.51;
+    body.rotation.x = -0.61 * sit + 0.087 * crouch;
+    body.updateMatrix();
+    contact.material.opacity = 0.36 * (1 - air) ** 5;
+    contact.visible = air < 0.4;
     const look = Math.sin(time * (cat ? 0.912 : 0.704));
-    const sniff = Math.max(0, Math.sin(time * 0.781)) ** 10 * idle * (1 - response);
-    neck.rotation.x = (cat ? 0.244 : 0.529) * sniff + 0.07 * moving;
-    head.rotation.y = look * (0.08 + idle * 0.243);
-    head.rotation.x = 0.063 * look - 0.071 + sniff * 0.078 - response * 0.397;
+    const sniff = Math.max(0, Math.sin(time * 0.781)) ** 10 * idle * (1 - response) * (1 - pose.rest - air);
+    const settle = lie * (1 - 0.79 * response);
+    neck.rotation.x = (cat ? 0.244 : 0.529) * sniff + 0.07 * moving + 1.246 * settle + 0.234 * sit;
+    head.rotation.y = look * (0.08 + idle * 0.243) - sit * 0.818;
+    head.rotation.x = 0.063 * look - 0.071 + sniff * 0.078 - response * 0.397 - 1.063 * settle + 0.36 * sit;
     head.rotation.z = (cat ? -1 : 1) * idle * 0.059 * Math.sin(time * 1.921) + response * (cat ? -0.319 : 0.423);
-    eyes.scale.y = (cat && response > 0.53) || Math.sin(time * (cat ? 2.05 : 1.62)) > 0.994 ? 0.135 : 1;
+    eyes.scale.y =
+      settle > 0.92 || (cat && response > 0.53) || Math.sin(time * (cat ? 2.05 : 1.62)) > 0.994 ? 0.135 : 1;
     ears[0].rotation.z = 0.09 + Math.max(0, Math.sin(time * 1.649)) ** 42 * 0.452;
     ears[1].rotation.z = -0.107 - Math.max(0, Math.sin(time * 2.102)) ** 40 * 0.31;
     tail.rotation.y = cat ? look * 0.32 : Math.sin(time * 6.1) * (0.223 + moving * 0.176);
+    tail.rotation.x = 0.36 * sit - 0.513 * settle - 0.398 * air;
     tail.rotation.y += response * Math.sin(time * (cat ? 3.71 : 16.49)) * (cat ? 0.34 : 0.645);
     tail.rotation.z = Math.sin(time * (cat ? 1.51 : 4.21)) * (cat ? 0.227 : 0.129);
     tip.rotation.z = cat ? Math.sin(time * 1.87) * 0.41 : 0;
+    if (cat) {
+      tail.rotation.y *= 1 - 0.87 * sit;
+      tail.rotation.z *= 1 - 0.79 * sit;
+      tip.rotation.z *= 1 - 0.7 * sit;
+    }
     for (const { front, z, offset, upper, lower, paw } of paws) {
       const p = (cycle + offset) % 1;
       const swing = clamp((p - 0.62) / 0.38, 0, 1);
       const travel = p < 0.62 ? 0.31 - p : (ease(swing) - 0.5) * 0.62;
-      const lift = Math.sin(Math.PI * swing) ** 2 * moving * (cat ? 2.69 : 3.02);
-      const ankle = z + travel * stride * moving;
-      const knee = (ankle + z) * 0.5 + (front ? -1.18 : 2.28);
-      const y = 8.09 + lift * 0.62;
-      link(upper, y, knee, 15.41 + body.position.y, z);
+      shoulder.set(0, 15.41, z).applyMatrix4(body.matrix);
+      const lift = Math.sin(Math.PI * swing) ** 2 * moving * (cat ? 2.69 : 3.02) + air * (front ? 5.4 : 4.2);
+      const ankle =
+        z +
+        travel * stride * moving +
+        lie * (front ? 9.51 : 5.12) +
+        sit * (front ? 1.82 : 8.91) +
+        air * (front ? 1.442 : -2.78);
+      const knee =
+        (ankle + shoulder.z) * 0.5 +
+        (front ? -1.18 : 2.28) -
+        lie * (front ? 4.17 : 5.98) +
+        crouch * (front ? -2.46 : 2.894);
+      const y = (shoulder.y + 1.91 + lift) * 0.5 - lie * 1.942;
+      link(upper, y, knee, shoulder.y, shoulder.z);
       link(lower, 1.91 + lift, ankle, y, knee);
       paw.position.set(paw.position.x, lift, ankle);
     }
     apply();
   }
   update(0, 0, 0, true, 0);
-  return { root, update };
+  return { root, update, pose };
 }
 
 export function dog(parent) {

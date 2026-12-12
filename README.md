@@ -1,6 +1,6 @@
 # Natume · 河边书斋
 
-natume.party 是一个可交互的三维个人网站。书斋、菜园、河岸与上游渡槽由 Three.js 实时绘制。前端直接读取 `public/` 中的静态资源，留言簿通过 Cloudflare Worker 访问 D1。推送到 `main` 会触发自动部署。
+natume.party 是一个可交互的三维个人网站。书斋、菜园、河岸与上游渡槽由 Three.js 实时绘制。前端源文件在 `public/`，Wrangler 在启动或部署时通过 esbuild 生成 `dist/`。留言簿通过 Cloudflare Worker 访问 D1。推送到 `main` 会触发自动部署。
 
 ## 浏览与操作
 
@@ -12,7 +12,7 @@ natume.party 是一个可交互的三维个人网站。书斋、菜园、河岸�
 
 ## 内容与链接
 
-`public/content/about.md` 和 `works.md` 分别对应个人介绍和作品。日记放在 `public/content/diary/` 下，新文章使用 `YYYY-MM-DD-标题.md` 文件名，在同目录的 `index.json` 开头添加含 `slug`、`title`、`date` 的条目。`slug` 为去掉扩展名的文件名。纸船打开索引的第一篇日记。
+`public/content/about.md` 和 `works.md` 分别对应个人介绍和作品。日记放在 `public/content/diary/` 下，新文章使用 `YYYY-MM-DD-标题.md` 文件名，在同目录的 `index.json` 开头添加含 `slug`、`title`、`date` 的条目。`slug` 为去掉扩展名的文件名。纸船打开最新日记。作品页通过站内文字和直达链接介绍 GitHub 上的公开项目。直接打开文章链接时，退出阅读后再加载三维场景。
 
 - 页面支持 `#/about`、`#/works`、`#/diary`、`#/diary/文章的slug` 和 `#/guestbook`。
 - 参数 `view` 可选 `river`、`courtyard`、`backyard`、`aqueduct`、`room`、`garden` 或 `fishing`。例如 `/?view=courtyard&season=autumn&hour=8.5`。
@@ -21,14 +21,19 @@ natume.party 是一个可交互的三维个人网站。书斋、菜园、河岸�
 
 ## 本地核验
 
-使用 Node.js 24 和 Wrangler 4，在仓库根目录执行以下命令。留言测试使用独立的本地 D1，访客的新留言默认等待审核。
+使用 Node.js 24 和 Bun，在仓库根目录执行以下命令。留言测试使用独立的本地 D1，访客的新留言默认等待审核。
 
 ```sh
-node --test tests/model-geometry.mjs
-wrangler d1 migrations apply GUESTBOOK_DB --local
-wrangler dev --local --ip 127.0.0.1
+bun install --frozen-lockfile
+bun run test
+bun run build
+bun run wrangler d1 migrations apply GUESTBOOK_DB --local
+bun run dev
 ```
 
 1. 打开本地预览，分别检查桌面和手机尺寸。水平转至屋后应保留俯仰角，点“全院”应看见院墙、月门与河岸。点“后院”，确认茶亭和荷池可见，点茶亭可进入静赏。回到河边后视角应恢复。
 2. 逐只点选动物，检查鸭群在冬季停留、回春游动。通过“作品”进入渡槽，返回后进书斋打开日记，再点信箱查看留言簿。
 3. 在测试存档中播种、浇水，刷新后确认进度仍在，成熟后收菜并核对菜篮。抛竿后在提示时提竿，检查计数。保存一张静赏画面，确认图片中没有操作控件。
+4. 从“作品”打开后院或菜园，浏览器后退两次应依次回到作品、首页，再前进两次并刷新，场景应与网址一致。手机上可从书架和“日记”按钮进入文章列表。
+5. 在本地留言簿填写昵称和正文，切换栏目、关闭再打开以及投递失败时草稿应保留。成功投递和整页刷新后应清空。此流程仅在独立本地存档执行。
+6. 打开“减少动态效果”，检查静置时停止重绘，拖动、切换时令和浇水倒计时仍然生效。

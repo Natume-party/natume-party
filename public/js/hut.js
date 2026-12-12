@@ -1,8 +1,6 @@
 // 小屋里的内容：关于我 / 作品 / 日记。内容放在 /content 下的 Markdown 文件里。
 // 地址栏路由：#/about、#/works、#/diary、#/diary/<slug>，可以直接分享某一篇。
 
-import { renderGuestbook } from './guestbook.js';
-
 const TABS = { about: '关于 Natume', works: '作品', diary: '日记', guestbook: '留言' };
 
 const esc = (s) =>
@@ -14,7 +12,8 @@ function inline(s) {
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(
       /!\[([^\]]*)\]\(([^)\s]+)\)/g,
-      (_, alt, src) => `<img alt="${alt}" src="${safeUrl(src)}" loading="lazy">`,
+      (_, alt, src) =>
+        `<a class="photo" href="${safeUrl(src)}" target="_blank" rel="noopener"><img alt="${alt}" src="${safeUrl(src)}" loading="lazy" decoding="async"></a>`,
     )
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, href) => {
       const url = safeUrl(href);
@@ -131,12 +130,13 @@ export async function diaryEntries() {
   return [...list].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function initHut() {
+export function initHut(onClose) {
   const dialog = document.getElementById('card');
   const content = document.getElementById('card-content');
   const tabs = [...dialog.querySelectorAll('[data-tab]')];
   const title = document.title;
-  let token = 0;
+  let token = 0,
+    shownHash = '';
   const parse = (hash) => {
     const m = hash.match(/^#\/(about|works|diary|guestbook)(?:\/([^/]+))?$/);
     if (!m) return null;
@@ -162,14 +162,16 @@ export function initHut() {
     content.scrollTop = 0;
     content.textContent = '正在读取…';
     document.title = TABS[tab] + ' · ' + title;
-    if (tab === 'guestbook') {
-      content.removeAttribute('aria-busy');
-      await renderGuestbook(content);
-      return;
-    }
     let html,
       caption = TABS[tab];
     try {
+      if (tab === 'guestbook') {
+        const { renderGuestbook } = await import('./guestbook.js');
+        if (my !== token) return;
+        content.removeAttribute('aria-busy');
+        await renderGuestbook(content);
+        return;
+      }
       if (tab !== 'diary') html = markdown(await load('/content/' + tab + '.md'));
       else {
         const entries = await diaryEntries();
@@ -213,14 +215,22 @@ export function initHut() {
     content.querySelector('[data-retry]')?.addEventListener('click', () => render(route));
   }
 
-  function show(route) {
+  function sync() {
+    const route = parse(location.hash);
+    if (!route) {
+      if (dialog.open) dialog.close();
+      return false;
+    }
+    if (dialog.open && shownHash === location.hash) return true;
+    shownHash = location.hash;
     if (!dialog.open) dialog.showModal();
     render(route);
+    return true;
   }
   function open(tab, slug) {
     const hash = '#/' + tab + (slug ? '/' + encodeURIComponent(slug) : '');
     if (location.hash !== hash) history.pushState(null, '', hash);
-    show({ tab, slug });
+    sync();
   }
   tabs.forEach((tab, i) => {
     tab.id = 'tab-' + tab.dataset.tab;
@@ -245,13 +255,10 @@ export function initHut() {
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     token++;
+    shownHash = '';
     document.title = title;
     if (parse(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-  });
-  addEventListener('hashchange', () => {
-    const route = parse(location.hash);
-    if (route) show(route);
-    else if (dialog.open) dialog.close();
+    onClose();
   });
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
@@ -263,5 +270,5 @@ export function initHut() {
       return null;
     }
   }
-  return { open, latestDiary, initial: parse(location.hash) };
+  return { open, latestDiary, sync };
 }

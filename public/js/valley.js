@@ -135,6 +135,13 @@ function groundMaterial() {
 const SIZE = 128,
   SEGMENTS = 256,
   CELL = SIZE / SEGMENTS;
+const innerRadius = 49,
+  outerScale = 4.5;
+function scaleOuter(value, scale) {
+  return Math.abs(value) <= innerRadius
+    ? value
+    : Math.sign(value) * (innerRadius + (Math.abs(value) - innerRadius) * scale);
+}
 function terrain(scene) {
   const g = new THREE.PlaneGeometry(SIZE, SIZE, SEGMENTS, SEGMENTS);
   g.rotateX(-Math.PI / 2);
@@ -143,9 +150,9 @@ function terrain(scene) {
   const c = new THREE.Color(),
     slate = new THREE.Color(0x536164);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      z = pos.getZ(i);
-    pos.setY(i, elevation(x, z));
+    const x = scaleOuter(pos.getX(i), outerScale),
+      z = scaleOuter(pos.getZ(i), outerScale);
+    pos.setXYZ(i, x, elevation(x, z), z);
   }
   g.computeVertexNormals();
   for (let i = 0; i < pos.count; i++) {
@@ -164,8 +171,8 @@ function terrain(scene) {
   hill.receiveShadow = true;
   scene.add(hill);
   function sample(x, z) {
-    const u = (x + SIZE * 0.5) / CELL,
-      v = (z + SIZE * 0.5) / CELL;
+    const u = (scaleOuter(x, 1 / outerScale) + SIZE * 0.5) / CELL,
+      v = (scaleOuter(z, 1 / outerScale) + SIZE * 0.5) / CELL;
     const i = Math.floor(u),
       j = Math.floor(v),
       a = u - i,
@@ -175,8 +182,10 @@ function terrain(scene) {
       ur = pos.getY(k + 1);
     const bl = pos.getY(k + SEGMENTS + 1),
       br = pos.getY(k + SEGMENTS + 2);
-    if (a + b < 1) return { y: ul + (ur - ul) * a + (bl - ul) * b, dx: (ur - ul) / CELL, dz: (bl - ul) / CELL };
-    return { y: br + (bl - br) * (1 - a) + (ur - br) * (1 - b), dx: (br - bl) / CELL, dz: (br - ur) / CELL };
+    const width = pos.getX(k + 1) - pos.getX(k),
+      depth = pos.getZ(k + SEGMENTS + 1) - pos.getZ(k);
+    if (a + b < 1) return { y: ul + (ur - ul) * a + (bl - ul) * b, dx: (ur - ul) / width, dz: (bl - ul) / depth };
+    return { y: br + (bl - br) * (1 - a) + (ur - br) * (1 - b), dx: (br - bl) / width, dz: (br - ur) / depth };
   }
   return { hill, sample };
 }

@@ -6,7 +6,7 @@
     <title>Natume · 河边书斋</title>
     <meta
       name="description"
-      content="Natume 的个人网站。走进江南河畔的书斋，翻阅作品和日记，照看六畦菜地，或沿河去看山间的云中渡槽。"
+      content="Natume 的个人网站。走进三维河边书斋，翻阅建造日记，了解我在 GitHub 上的开源项目 NatuStack。"
     />
     <meta name="theme-color" content="#153b38" />
     <link rel="canonical" href="https://natume.party/" />
@@ -16,24 +16,26 @@
     <meta property="og:title" content="Natume · 河边书斋" />
     <meta
       property="og:description"
-      content="三花猫在菜园边散步，三只鸭子结伴游过石桥。来河边书斋坐坐，读一篇日记，或去上游看看云中渡槽。"
+      content="来河边书斋读建造日记，了解开源项目 NatuStack，也可以去后院的茶亭坐一会儿。"
     />
     <meta property="og:image" content="https://natume.party/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="石桥通往书斋和菜园，远处有渡槽，三只鸭子游过院前的河面。" />
+    <meta property="og:image:alt" content="晚霞下的河边书斋，石桥边有一株垂柳，三只鸭子游过河面。" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Natume · 河边书斋" />
-    <meta name="twitter:description" content="来 Natume 的河边书斋，读日记、种菜、钓鱼，看云雾里的渡槽。" />
+    <meta
+      name="twitter:description"
+      content="来河边书斋读建造日记，了解开源项目 NatuStack，也可以去后院的茶亭坐一会儿。"
+    />
     <meta name="twitter:image" content="https://natume.party/og.jpg" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/style.css" />
-    <link rel="modulepreload" href="/vendor/three.module.js" />
-    <link rel="modulepreload" href="/vendor/three.core.js" />
     <script type="importmap">
       { "imports": { "three": "/vendor/three.module.js" } }
     </script>
+    <script type="module" src="/js/site.js"></script>
   </head>
   <body>
     <main id="app" aria-label="河边书斋"></main>
@@ -73,6 +75,7 @@
             <path d="M2 8h20M2 11h20M4 6v2m16-2v2M3 18v-7m9 0v7m9-7v7m-18 0c1-8 8-8 9 0m0 0c1-8 8-8 9 0" /></svg
           ><span>渡槽</span>
         </button>
+        <button class="tool" id="shelf-entry" aria-label="书架日记" hidden>日记</button>
         <button class="tool" id="garden-entry" title="小菜园" aria-label="菜园">
           <svg><use href="#i-sprout" /></svg><span>菜园</span>
         </button>
@@ -188,7 +191,8 @@
     <noscript
       ><p>
         欢迎来到 Natume 的河边书斋。启用 JavaScript 可以进入三维庭院。 <a href="/content/about.md">关于</a
-        ><a href="/content/works.md">作品</a><a href="/content/diary/2026-10-07-river-hut.md">小河边盖了间屋</a>
+        ><a href="/content/works.md">作品</a><a href="/content/diary/2026-12-12-five-steps.md">建造日记</a
+        ><a href="https://github.com/Natume-party">GitHub</a>
       </p></noscript
     >
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -228,6 +232,5 @@
         <circle cx="12" cy="12" r="3.5" />
       </symbol>
     </svg>
-    <script type="module" src="/js/site.js"></script>
   </body>
 </html>
