@@ -1,6 +1,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, group, pick, random, shade, target, tint, TAU, clamp, ease } from './blocks.js';
-import { GROUND, HOUSE, BOUNDARY, margin } from './layout.js';
+import { GROUND, HOUSE, FIELD, BOUNDARY, POND, PAVILION, TEA, margin } from './layout.js';
+import { pave, onPath } from './walks.js';
+import { pavilion } from './pavilion.js';
+import { pond } from './pond.js';
+import { plantings } from './plantings.js';
 import { fbm, shore } from './valley.js';
 
 const granite = [0xb4afa1, 0xada998, 0xbfb9ad, 0xa7a79c, 0xc6c1af];
@@ -10,9 +14,9 @@ const lightLeaves = [0x6c8946, 0x566f40, 0x829247, 0x506c43, 0xa2a352];
 
 function meadow(root) {
   const n = 136;
-  const g = new THREE.PlaneGeometry(27.9, 37.6, n, n);
+  const g = new THREE.PlaneGeometry(28.82, 40.4, n, n);
   g.rotateX(-Math.PI / 2);
-  g.translate(-3.01, -0.005, -14.4);
+  g.translate(-4.33, -0.005, -15.34);
   const positions = g.attributes.position,
     colors = new Float32Array(positions.count * 3);
   const indices = [];
@@ -26,7 +30,13 @@ function meadow(root) {
     const variation = ease(clamp((patch - 0.226) * 1.94, 0, 1));
     const value = (0.608 + variation * 0.461) * (0.755 + edge * 0.245);
     colors.set([value * (0.749 + 0.391 * variation), value, value * (1.129 - variation * 0.33)], 3 * i);
-    if (i % (n + 1) === n || i >= positions.count - n - 1 || bank < 1.135 || inside < -0.58) continue;
+    if (
+      i % (n + 1) === n ||
+      i >= positions.count - n - 1 ||
+      bank < 1.135 ||
+      (inside < -0.58 && !(z > -5.882 && x > -10.77 && x < 5.7))
+    )
+      continue;
     indices.push(i, i + n + 1, i + 1, i + n + 1, i + n + 2, i + 1);
   }
   g.setIndex(indices);
@@ -76,7 +86,7 @@ function edgeWall(root, rng, snow) {
       const center = (j + 0.5) * size;
       const cx = x + center * dx,
         cz = z + center * dz;
-      if ((i === 7 && j === 1) || (i === 2 && j === 0) || (i === 13 && j === 1)) continue;
+      if (i === 7 || (i === 2 && j === 0)) continue;
       b.add(cx, 0.097, cz, size + 0.016, 0.228, 0.27, pick(rng, granite), 0, angle);
       if (wall) {
         b.add(cx, 0.497, cz, size + 0.036, 0.673, 0.171, 0xf1ead7, 0, angle);
@@ -152,41 +162,55 @@ function moonGate(parent, snow) {
     wall.add(s * 1.826, 1.311, 0, 0.204, 2.656, 0.481, 0xc6c4b9);
     wall.add(s * 1.826, 0.205, 0, 0.285, 0.409, 0.522, 0x807e73);
   }
+  const halfWidth = Math.hypot(v - BOUNDARY[6][1], u - BOUNDARY[6][0]) / 2;
+  const wing = halfWidth - 1.804;
+  for (const side of [-1, 1]) {
+    const mid = side * (halfWidth - wing * 0.5);
+    wall.add(mid, 0.12, 0, wing, 0.24, 0.282, 0x999586);
+    wall.add(mid, 0.532, 0, wing, 0.67, 0.172, 0xf1ead7);
+    wall.add(mid, 0.897, 0, wing, 0.139, 0.366, tile[3]);
+    wall.add(mid, 0.981, 0, wing, 0.061, 0.19, tile[1]);
+  }
   wall.build(gate);
 }
 
-function gardenPath(b, route, width, rng) {
-  for (let i = 1; i < route.length; i++) {
-    const [x, z] = route[i - 1],
-      [u, v] = route[i];
-    const length = Math.hypot(u - x, v - z);
-    const n = Math.max(1, Math.round(length / 0.431));
-    const angle = Math.atan2(u - x, v - z);
-    for (let j = 0; j < n; j++) {
-      const t = (j + 0.5) / n;
-      for (let k = 0; k < 2; k++) {
-        const d = (k - 0.5) * width * 0.5;
-        const cx = x + (u - x) * t + d * Math.cos(angle),
-          cz = z + (v - z) * t - d * Math.sin(angle);
-        b.add(
-          cx,
-          0.008 + rng() * 0.004,
-          cz,
-          width * 0.5 - 0.012,
-          0.054,
-          length / n - 0.012,
-          pick(rng, granite),
-          0,
-          angle + (rng() - 0.5) * 0.047,
-        );
+function riverFence(b, snow) {
+  const [left, z0] = BOUNDARY[0],
+    [right, z1] = BOUNDARY.at(-1);
+  const slope = (z1 - z0) / (right - left),
+    angle = -Math.atan(slope);
+  const position = (x) => z0 + (x - left) * slope;
+  for (const [from, to] of [
+    [left, -4.676],
+    [-1.521, 0.946],
+    [1.604, 2.824],
+    [5.167, right],
+  ]) {
+    const n = Math.ceil((to - from) / 1.58);
+    const step = (to - from) / n,
+      length = step / Math.cos(angle);
+    for (let i = 0; i <= n; i++) {
+      const x = from + i * step,
+        z = position(x);
+      b.add(x, 0.17, z, 0.174, 0.369, 0.186, 0x948d7f, 0, angle);
+      b.add(x, 0.39, z, 0.091, 0.46, 0.109, 0x6b5037, 0, angle);
+      b.add(x, 0.63, z, 0.135, 0.079, 0.153, 0x584632, 0, angle);
+      if (i === n) break;
+      const cx = x + step * 0.5,
+        cz = position(cx);
+      b.add(cx, 0.081, cz, length, 0.173, 0.176, 0xaaa592, 0, angle);
+      for (const h of [0.234, 0.487]) b.add(cx, h, cz, length, 0.055, 0.068, 0x9d7953, 0, angle);
+      for (let k = 1; k <= 5; k++) {
+        const px = x + (k * step) / 6;
+        b.add(px, 0.355, position(px), 0.047, 0.335, 0.052, 0x876944, 0, angle);
       }
+      snow.add(cx, 0.537, cz, length, 0.047, 0.076, 0xf4f6f6, 0, angle);
     }
   }
 }
 
 function terrace(parent, stone, rng) {
-  const x = HOUSE.x,
-    z = HOUSE.z - 6.543;
+  const { x, z } = TEA;
   for (let i = -3; i <= 3; i++)
     for (let j = -3; j <= 3; j++) {
       if (Math.abs(i) + Math.abs(j) > 5) continue;
@@ -230,64 +254,24 @@ export function courtyard(scene) {
   const hedges = edgeWall(root, rng, snow);
   moonGate(root, snow);
   const tea = terrace(root, b, rng);
-  const path = [
-    [-3.43, -2.47],
-    [-1.977, -3.601],
-    [-2.047, -8.444],
-    [-2.711, -10.076],
-    [-3.67, -10.902],
-  ];
-  gardenPath(b, path, 0.626, rng);
-  gardenPath(
-    b,
-    [
-      [-4.212, -2.818],
-      [-9.78, -3.25],
-      [-10.78, -6.271],
-      [-10.624, -9.8],
-      [-8.887, -11.665],
-      [-6.583, -11.665],
-    ],
-    0.94,
-    rng,
-  );
-  gardenPath(
-    b,
-    [
-      [-6.013, -12.888],
-      [-9.403, -14.138],
-      [-11.211, -17.464],
-      [-10.916, -21.072],
-      [-8.311, -26.611],
-      [-5.251, -29.523],
-      [-5.251, -31.66],
-    ],
-    0.941,
-    rng,
-  );
-  gardenPath(
-    b,
-    [
-      [-2.104, -8.588],
-      [3.15, -8.856],
-      [6.404, -10.851],
-      [6.97, -13.486],
-      [5.667, -17.57],
-      [2.808, -23.019],
-      [0.354, -26.843],
-      [-5.251, -29.523],
-    ],
-    0.743,
-    rng,
-  );
+  riverFence(b, snow);
+  pave(b);
+  const hall = pavilion(root, PAVILION.x, PAVILION.z);
+  const water = pond(root, POND.x, POND.z);
+  const plants = plantings(root);
   for (let i = 0; i < 1810; i++) {
-    const x = rng() * 24.8 - 15.55,
-      z = -8.03 - rng() * 23.6;
+    const x = rng() * 26.7 - 17.935,
+      z = -9.86 - rng() * 24.03;
     const inside = margin(x, z);
     if (inside < 0.12) continue;
     const flowers = fbm(x * 0.381 + 4.1, z * 0.459 - 5.17);
     if (inside > 2.41 && rng() > 0.142 + 1.7 * Math.max(0, flowers - 0.475)) continue;
-    if (z > -13.876 && x < -0.98 && x > -9.804) continue;
+    if (onPath(x, z, 0.22)) continue;
+    if (x > HOUSE.x - 4.32 && x < HOUSE.x + 2.65 && z > HOUSE.z - 4.12 && z < HOUSE.z + 1.1) continue;
+    if (Math.abs(x - FIELD.x) < 1.58 * FIELD.scale && Math.abs(z - FIELD.z) < 1.25 * FIELD.scale) continue;
+    if (Math.abs(x - PAVILION.x) < 2.012 && Math.abs(z - PAVILION.z) < 2.286) continue;
+    if (Math.abs(x - TEA.x) < 2.04 && Math.abs(z - TEA.z) < 2.04) continue;
+    if (Math.abs(x - POND.x) < 3.56 && Math.abs(z - POND.z) < 3.29) continue;
     const s = inside < 1.67 ? 0.209 + rng() * 0.439 : 0.051 + rng() * (0.074 + flowers * 0.158);
     const y = s * 0.311;
     for (let j = 0; j < 3; j++) {
@@ -315,8 +299,18 @@ export function courtyard(scene) {
   const frost = snow.build(root, undefined, false);
   return {
     tea,
+    hall,
+    water,
     root,
+    update(t, night, eye) {
+      water.update(t, night);
+      hall.update(night);
+      plants.update(night, eye);
+    },
     season(s) {
+      hall.season(s);
+      water.season(s);
+      plants.season(s);
       lawn.material.color.set(grass[s]);
       hedges.visible = plant.visible = s !== 'winter';
       frost.visible = s === 'winter';

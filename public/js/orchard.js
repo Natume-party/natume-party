@@ -217,10 +217,10 @@ export function orchard(scene) {
       scene.attach(d.root);
       d.hit ||= target(d.root, 'fruit', '拾起枣子', 0, 0, 0, 0.624, 0.542, 0.646);
       d.hit.userData.date = d;
-      const x = TREE.x - 2.579 + i * 0.672 + rng() * 0.122;
+      const x = TREE.x - 1.114 + i * 0.703 + rng() * 0.166;
       const flight = (0.85 + Math.sqrt(1.13 + 20 * (d.root.position.y - GROUND))) / 10;
       d.vx = (x - d.root.position.x) / (flight * 1.192);
-      d.vz = (shore(x) - 0.344 - d.root.position.z) / (flight * 1.173);
+      d.vz = (TREE.z + 2.984 - d.root.position.z) / (flight * 1.173);
       d.vy = 0.84;
       d.rest = false;
       d.delay = 18;
@@ -278,7 +278,6 @@ export function orchard(scene) {
         d.vz *= 0.3;
         if (d.vy < 0.56) {
           d.rest = true;
-          p.z = Math.max(p.z, shore(p.x) - 0.38);
           d.root.rotation.z = 1.57;
           d.root.scale.setScalar(1.16);
         }

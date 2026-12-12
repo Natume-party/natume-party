@@ -1,4 +1,4 @@
-import { margin } from './layout.js';
+import { margin, MOON } from './layout.js';
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, random, clamp, TAU, tint, pick, ease } from './blocks.js';
 export const shore = (x) => {
@@ -208,10 +208,34 @@ function cottages(scene, rng) {
   return { windows, sites };
 }
 
+function beyondGate(z) {
+  const d = MOON.z - z;
+  return MOON.x + 0.139 * d + 0.26 * Math.max(0, d - 0.874) ** 2;
+}
+
+function nearSteps(x, z) {
+  return z <= MOON.z && z > MOON.z - 4.616 && Math.abs(x - beyondGate(z)) < 1.032;
+}
+
+function hillSteps(scene, sample) {
+  const b = new Blocks();
+  for (let j = 0; j < 21; j++) {
+    const z = MOON.z - 0.302 - j * 0.197,
+      x = beyondGate(z);
+    const angle = -Math.atan2(beyondGate(z - 0.1) - beyondGate(z + 0.1), 0.2);
+    const height = Math.max(0.574, sample(x, z).y + 0.114);
+    const depth = 0.221 / Math.cos(angle);
+    b.add(x, height - 0.195, z, 1.013, 0.39, depth, stone[j % stone.length], 0, angle);
+    b.add(x, height + 0.016, z, 1.021, 0.042, depth - 0.009, 0xaaa893, 0, angle);
+  }
+  b.build(scene, undefined, false);
+}
+
 function boulders(scene, rng, sample) {
   const stones = new Blocks(),
     moss = new Blocks();
   const outcrop = (x, z, w, d) => {
+    if (nearSteps(x, z)) return;
     const { y, dx, dz } = sample(x, z);
     const slope = Math.hypot(dx, dz);
     if (y < 0.12 || slope < 0.61 || (Math.abs(z + 39) < 2.2 && Math.abs(x - 7.71) < 5.2)) return;
@@ -251,6 +275,15 @@ function boulders(scene, rng, sample) {
         size * (0.441 + rng() * 0.561),
       );
     }
+  }
+  for (let i = 0; i < 284; i++) {
+    const x = -7.85 - rng() * 17.5,
+      z = -26.3 - rng() * 12.71;
+    const h = fbm(x * 0.267, z * 0.39);
+    if (h < 0.465) continue;
+    const size = 0.32 + h * 0.657;
+    outcrop(x, z, size * 1.243, size * 0.77);
+    if (h > 0.592) outcrop(x + 0.573, z + 0.184, size * 0.914, size * 0.844);
   }
   const stoneMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   stoneMat.onBeforeCompile = (shader) => {
@@ -334,7 +367,7 @@ function canopy(scene, rng, sites, sample) {
       z = Math.sin(theta) * r;
     const parts = sample(x, z),
       bottom = parts.y;
-    if (margin(x, z) > -0.816 || Math.hypot(parts.dx, parts.dz) > 0.797) continue;
+    if (nearSteps(x, z) || margin(x, z) > -0.816 || Math.hypot(parts.dx, parts.dz) > 0.797) continue;
     if (Math.hypot(x, z + 3.36) < 21.74) continue;
     if (
       bottom < 0.48 ||
@@ -396,8 +429,10 @@ export function valley(scene) {
     { hill, sample } = terrain(scene);
   const { sites, windows } = cottages(scene, rng);
   const undergrowth = new Blocks();
+  hillSteps(scene, sample);
   function patch(x, z, draw) {
     if (
+      nearSteps(x, z) ||
       margin(x, z) > -0.19 ||
       (Math.abs(x) < 10.6 && z > -14.3) ||
       tributary(x, z) < 0.44 ||

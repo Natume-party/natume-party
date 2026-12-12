@@ -19,6 +19,7 @@ import { scholar } from './scholar.js';
 
 const CAMERA_LIMITS = {
   courtyard: [3.31, 56, Infinity, 0.051, 1.724],
+  backyard: [2.87, 44, Infinity, 0.071, 1.73],
   river: [3.32, 48, Infinity, 0.064, 1.758],
   aqueduct: [15.9, 29.84, 0.52, 1.18, 1.798],
   room: [4.5, 8.65, 0.211, 1.414, 1.559],
@@ -84,6 +85,7 @@ export function createWorld(state, api) {
     ...visitors.targets,
     land.hut.backWindow,
     land.estate.tea,
+    land.estate.hall.hit,
     ...land.targets,
     field.hit,
     canals.hit,
@@ -148,7 +150,7 @@ export function createWorld(state, api) {
     orbit.position.copy(f.eye);
     controls.target.copy(f.at);
     const [min, max, azimuth, lowAngle, highAngle] = CAMERA_LIMITS[view];
-    controls.enablePan = view === 'river' || view === 'courtyard';
+    controls.enablePan = view === 'river' || view === 'courtyard' || view === 'backyard';
     controls.touches.TWO = controls.enablePan ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE;
     controls.minDistance = min;
     controls.maxDistance = max;
@@ -495,6 +497,7 @@ export function createWorld(state, api) {
     water.update(state, state.reduce ? 0 : t, state.reduce ? 0 : dt, night, bobber);
     controls.update();
     poseCamera(dt);
+    land.estate.update(state.reduce ? 0 : t, night, camera.position);
     sky.dome.position.copy(camera.position);
     if (t - shadowTime > (low ? 0.48 : 0.133)) {
       renderer.shadowMap.needsUpdate = true;

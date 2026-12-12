@@ -1,15 +1,15 @@
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, group, random, shade, TAU } from './blocks.js';
-import { GROUND } from './world.js';
+import { GROUND, POND } from './layout.js';
 
 export function precipitation(scene, indoors) {
   const rand = random(1331);
-  const count = indoors ? 357 : 1473;
-  const box = indoors ? [12, 8, 8] : [29, 13, 24];
+  const count = indoors ? 357 : 2480;
+  const box = indoors ? [12, 8, 8] : [32, 13, 46];
   const points = Array.from({ length: count }, () => [
     (rand() - 0.5) * box[0],
     rand() * box[1],
-    (rand() - 0.5) * box[2] + (indoors ? -6.53 : -1.51),
+    (rand() - 0.5) * box[2] + (indoors ? -6.53 : -13.1),
     rand(),
   ]);
   const streams = new THREE.BufferGeometry();
@@ -32,7 +32,7 @@ export function precipitation(scene, indoors) {
   return (state, t, night) => {
     if (!indoors) {
       const far = state.view === 'aqueduct';
-      rain.position.set(far ? 10 : 0, 0, far ? -26 : 0);
+      rain.position.set(far ? 10 : -3.16, 0, far ? -14.2 : 0);
       snow.position.copy(rain.position);
     }
     rain.visible = state.rain && state.season !== 'winter';
@@ -96,14 +96,17 @@ export function countryside(scene) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
-    56,
+    90,
   );
-  const seeds = Array.from({ length: 56 }, () => [
-    (rng() - 0.5) * 9,
-    0.93 + rng() * 1.625,
-    rng() * 3.9 - 2.934,
-    TAU * rng(),
-  ]);
+  const seeds = Array.from({ length: fireflies.count }, (_, i) => {
+    const rear = i % 3 === 1;
+    return [
+      (rng() - 0.5) * (rear ? 11.36 : 10) + (rear ? POND.x - 2.3 : 0),
+      0.93 + rng() * 1.625,
+      rear ? POND.z + 0.73 + (rng() - 0.5) * 8.41 : rng() * 7.4 - 6.67,
+      TAU * rng(),
+    ];
+  });
   for (let i = 0; i < 20; i++)
     butterflies.setColorAt(i, new THREE.Color([0xfcc965, 0xf6e2d0, 0xe3b9c8, 0x98bef5][Math.floor(i / 2) % 4]));
   butterflies.frustumCulled = fireflies.frustumCulled = false;

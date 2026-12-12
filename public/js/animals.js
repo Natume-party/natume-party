@@ -1,3 +1,4 @@
+import { onPath } from './walks.js';
 import * as THREE from '../vendor/three.module.js';
 import { dog, calico } from './pets.js';
 import { duck, chicken } from './birds.js';
@@ -26,10 +27,7 @@ function walker(model, path, speed, pause, length, phase) {
       travel = (travel + pace * dt) % perimeter;
       line.getPointAt(travel / perimeter, pos);
       line.getTangentAt(travel / perimeter, direction);
-      const d = Math.abs(pos.x + 2.338 - pos.z * 0.534);
-      const lane = Math.abs(pos.z + 2.401 - 0.08 * pos.x);
-      const paving = (d < 0.661 && pos.z < -0.28) || (lane < 0.363 && pos.x > -3.31 && pos.x < 3.932);
-      model.root.position.set(pos.x, GROUND + (paving ? 0.031 : 0), pos.z);
+      model.root.position.set(pos.x, GROUND + (onPath(pos.x, pos.z, 0) ? 0.037 : 0), pos.z);
       model.root.rotation.y = Math.atan2(direction.x, direction.z);
       model.update(t + phase, dt, pace, reduce, response);
     },
@@ -132,18 +130,19 @@ export function animals(scene) {
     walker(
       puppy,
       [
-        [-3.67, -1.802],
-        [-3.1, -0.706],
-        [-2.262, -0.569],
-        [-2.012, -1.197],
-        [-2.868, -1.892],
-        [-4.028, -2.748],
-        [-5.494, -2.628],
-        [-7.19, -2.619],
-        [-8.029, -1.981],
-        [-7.185, -1.547],
-        [-6.022, -1.864],
-        [-4.949, -2.141],
+        [-4.151, -5.009],
+        [-3.426, -4.272],
+        [-2.94, -2.674],
+        [-2.624, -1.793],
+        [-2.107, -2.318],
+        [-2.988, -3.477],
+        [-3.547, -5.861],
+        [-4.768, -6.977],
+        [-6.346, -7.366],
+        [-7.844, -6.315],
+        [-8.051, -4.39],
+        [-6.643, -3.393],
+        [-5.691, -4.55],
       ],
       0.963,
       4.83,
@@ -153,12 +152,15 @@ export function animals(scene) {
     walker(
       cat,
       [
-        [2.348, -1.943],
-        [2.983, -2.339],
-        [3.265, -2.654],
-        [3.028, -3.078],
-        [2.311, -3.036],
-        [2.032, -2.37],
+        [3.49, -5.227],
+        [3.55, -4.444],
+        [4.268, -4.531],
+        [4.1, -5.255],
+        [3.454, -6.582],
+        [2.851, -7.174],
+        [1.842, -6.934],
+        [2.16, -6.579],
+        [2.938, -6.4],
       ],
       0.416,
       5.751,
@@ -170,9 +172,9 @@ export function animals(scene) {
       [
         [-5.249, -0.272],
         [-5.502, 0.417],
-        [-5.637, 0.944],
-        [-5.071, 1.113],
-        [-4.854, 0.476],
+        [-5.667, 0.728],
+        [-5.223, 0.741],
+        [-4.952, 0.297],
       ],
       0.392,
       4.28,

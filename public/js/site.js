@@ -6,6 +6,7 @@ const $ = (s) => document.querySelector(s);
 const all = (s) => document.querySelectorAll(s);
 const body = document.body;
 const params = new URLSearchParams(location.search);
+const scenes = ['garden', 'room', 'fishing', 'aqueduct', 'courtyard', 'backyard'];
 const SEASONS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
 const local = () => new Date();
 const monthSeason = () => Object.keys(SEASONS)[Math.floor(((local().getMonth() + 10) % 12) / 3)];
@@ -269,6 +270,7 @@ function listPlaces() {
             ['fruit', '拾枣子'],
             ['aqueduct', '远眺渡槽'],
             ['courtyard', '全院俯览'],
+            ['backyard', '后院茶亭'],
             ['latest', '纸船 · 日记'],
             ['rest', '长椅 · 静赏'],
             ['natume', '打招呼'],
@@ -288,7 +290,12 @@ function navigate(view, resetFrame = false) {
   $('#journey').textContent = view === 'river' ? '走进书斋' : '回到河边';
   $('#garden-entry').hidden = view === 'garden';
   $('#lookout').hidden = view !== 'river';
-  $('#overview').hidden = view !== 'river';
+  const overview = $('#overview');
+  const rear = view === 'courtyard';
+  overview.hidden = !['river', 'courtyard', 'backyard'].includes(view);
+  overview.querySelector('span').textContent = rear ? '后院' : '全院';
+  overview.setAttribute('aria-label', rear ? '后院' : '全院');
+  overview.title = rear ? '去后院看茶亭与荷池' : '从上方查看全院';
   cast.reset();
   world.navigate(view, resetFrame);
   if (view === 'garden') {
@@ -297,7 +304,8 @@ function navigate(view, resetFrame = false) {
   } else showPanel(null);
   listPlaces();
   syncLink();
-  if (view === 'aqueduct' || view === 'courtyard') $('#journey').focus({ preventScroll: true });
+  if (!resetFrame && (view === 'aqueduct' || view === 'courtyard' || view === 'backyard'))
+    $('#journey').focus({ preventScroll: true });
   else if (last === 'aqueduct' && view === 'river') $('#lookout').focus({ preventScroll: true });
 }
 function syncLink() {
@@ -358,7 +366,7 @@ function act(id, item) {
     navigate('garden');
     return;
   }
-  if (id === 'aqueduct' || id === 'courtyard') {
+  if (id === 'aqueduct' || id === 'courtyard' || id === 'backyard') {
     navigate(id);
     return;
   }
@@ -424,8 +432,7 @@ $('#card-content').addEventListener('click', (e) => {
   const query = new URL(a.href).searchParams;
   const scene = query.get('view'),
     season = query.get('season');
-  if (!Object.hasOwn(VIEWS, season) && !['garden', 'room', 'fishing', 'aqueduct', 'courtyard'].includes(scene))
-    return;
+  if (!Object.hasOwn(VIEWS, season) && !scenes.includes(scene)) return;
   e.preventDefault();
   if (Object.hasOwn(VIEWS, season)) {
     preset(season);
@@ -455,7 +462,7 @@ $('#journey').onclick = () => {
 $('#return').onclick = () => navigate('river');
 $('#garden-entry').onclick = () => navigate('garden');
 $('#lookout').onclick = () => navigate('aqueduct');
-$('#overview').onclick = () => navigate('courtyard');
+$('#overview').onclick = () => navigate(state.view === 'courtyard' ? 'backyard' : 'courtyard');
 $('#field-open').onclick = () => selectBed(bed);
 $('#quiet').onclick = () => quiet(true);
 $('#resume').onclick = () => quiet(false);
@@ -590,8 +597,7 @@ try {
   books.then((index) => world.addBooks(index));
   body.classList.add('ready');
   $('#loading').hidden = true;
-  if (['garden', 'room', 'fishing', 'aqueduct', 'courtyard'].includes(params.get('view')))
-    navigate(params.get('view'), true);
+  if (scenes.includes(params.get('view'))) navigate(params.get('view'), true);
 } catch (err) {
   console.error('场景初始化失败', err);
   fail();

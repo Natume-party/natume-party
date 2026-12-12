@@ -12,8 +12,9 @@ import { makeRiver } from '../public/js/river.js';
 import { scholar } from '../public/js/scholar.js';
 import { animals } from '../public/js/animals.js';
 import { aqueduct, piers, route, LEDGE } from '../public/js/aqueduct.js';
-import { BOUNDARY, margin, FIELD, WATER, HOUSE } from '../public/js/layout.js';
-import { nearShore } from '../public/js/valley.js';
+import { onPath } from '../public/js/walks.js';
+import { BOUNDARY, margin, FIELD, WATER, HOUSE, TREE, MOON, PAVILION, POND, TEA } from '../public/js/layout.js';
+import { nearShore, tributary } from '../public/js/valley.js';
 import { waterworks } from '../public/js/waterworks.js';
 import { markdown } from '../public/js/hut.js';
 
@@ -145,6 +146,7 @@ test('枣子落在岸上，一颗只能拾取一次，切季清除未拾果实',
   const d = tree.fruitHits()[0].userData.date;
   const p = d.root.position;
   assert.ok(p.y > GROUND && p.z < shore(p.x));
+  assert.ok(Math.hypot(p.x - TREE.x, p.z - TREE.z) < 3.45 && shore(p.x) - p.z > 1.8);
   assert.equal(tree.collect(d), true);
   assert.equal(tree.collect(d), false);
   tree.season('winter');
@@ -246,7 +248,7 @@ test('实景书架、书案、挂轴和茶席均可点选，书册来自真实�
     assert.ok(markdown(src).includes(entry.title));
   }
   const html = markdown(await readFile(new URL('../public/content/works.md', import.meta.url), 'utf8'));
-  for (const view of ['room', 'garden', 'fishing', 'aqueduct', 'courtyard'])
+  for (const view of ['room', 'garden', 'fishing', 'aqueduct', 'courtyard', 'backyard'])
     assert.ok(html.includes('/?view=' + view));
 });
 
@@ -335,7 +337,7 @@ test('全院平面覆盖参考红线，后墙至月门保留五个以上屋身�
         return sum + x * v - u * z;
       }, 0),
     ) * 0.5;
-  assert.ok(area > 480);
+  assert.ok(area >= 627.4);
   const rear = Math.min(...BOUNDARY.map(([, z]) => z));
   assert.ok(HOUSE.z - 3.568 - rear >= 5 * 3.568);
   for (const [x, z] of [
@@ -361,6 +363,100 @@ test('全院平面覆盖参考红线，后墙至月门保留五个以上屋身�
       );
     }
   }
+});
+
+test('书斋与菜地内退，院墙与两侧水面之间都留出河岸', () => {
+  const distance = (x, z) => {
+    let d = Infinity;
+    for (let u = -21; u < 19; u += 0.02) d = Math.min(d, Math.hypot(u - x, shore(u) - z));
+    return d;
+  };
+  const bounds = new THREE.Box3().setFromObject(field.hit);
+  assert.ok(distance(HOUSE.x, HOUSE.z) > 11);
+  assert.ok(distance(bounds.max.x, bounds.max.z) > 4.75);
+  assert.ok(distance(TREE.x, TREE.z) > 3.5);
+  for (let i = 0; i < BOUNDARY.length; i++) {
+    const [x, z] = BOUNDARY[i],
+      [u, v] = BOUNDARY[(i + 1) % BOUNDARY.length];
+    for (let j = 0; j <= 20; j++) {
+      const p = x + ((u - x) * j) / 20,
+        q = z + ((v - z) * j) / 20;
+      assert.ok(shore(p) - q > 2 && tributary(p, q) > 1.015, '河岸不足 ' + p + ',' + q);
+    }
+  }
+});
+
+test('石径连接钓台、桥头、书斋、茶桌和月门，不穿过房屋与池面', () => {
+  for (const [x, z] of [
+    [PIER.x, PIER.z - 0.75],
+    [5.686, -3.878],
+    [HOUSE.x, HOUSE.z + 1.17],
+    [FIELD.x, FIELD.z + 2.989],
+    [TEA.x, TEA.z + 1.979],
+    [PAVILION.x, PAVILION.z + 2.226],
+    [MOON.x, MOON.z],
+  ])
+    assert.ok(onPath(x, z, 0.12), x + ',' + z);
+  for (const [x, z] of [
+    [HOUSE.x, HOUSE.z - 1.6],
+    [FIELD.x, FIELD.z],
+    [POND.x, POND.z],
+    [PAVILION.x, PAVILION.z],
+  ])
+    assert.ok(!onPath(x, z, 1.014));
+});
+
+test('后院近景可见茶亭、荷池、月门和茶桌，镜头接近亭顶时不穿瓦', () => {
+  const { hall, tea } = yard.estate;
+  river.updateMatrixWorld(true);
+  for (const [width, height] of [...sizes, [750, 897], [1366, 768]]) {
+    const camera = lens('backyard', width, height);
+    for (const m of [hall.hit, tea]) {
+      assert.equal(pickAt(camera, m, [hall.hit, tea, ...yard.targets]), m);
+      assert.ok(!obscuredByHouse(camera.position, m.getWorldPosition(new THREE.Vector3())));
+    }
+    for (const [x, y, z] of [
+      [PAVILION.x, 4.8, PAVILION.z],
+      [MOON.x, 2, MOON.z],
+      [POND.x + 3, 0.6, POND.z + 1.1],
+      [POND.x, 0.6, POND.z - 2.4],
+    ]) {
+      const p = new THREE.Vector3(x, y, z).project(camera);
+      assert.ok(Math.abs(p.x) < 0.99 && Math.abs(p.y) < 0.94, width + '×' + height + ' ' + [p.x, p.y]);
+    }
+  }
+  const guard = cameraGuard(yard.hills.sample);
+  for (let z = PAVILION.z + 5; z > PAVILION.z - 5; z -= 0.05) {
+    const eye = new THREE.Vector3(PAVILION.x, GROUND + 3, z);
+    guard.constrain(eye, 1 / 60);
+    assert.ok(Math.abs(eye.z - PAVILION.z) > 2.24);
+    assert.ok(Math.abs(eye.y - GROUND - 3) < 1e-7);
+  }
+});
+
+test('荷池内四尾锦鲤独立游动，冬季结冰后隐去，春季恢复', () => {
+  const estate = yard.estate;
+  const { school } = estate.water;
+  assert.equal(school.children.length, 4);
+  yard.season('summer');
+  const { eye } = frameFor('backyard', 1366, 768);
+  estate.update(0, 0, eye);
+  const starts = school.children.map((f) => f.position.clone());
+  for (let i = 0; i < 1200; i++) {
+    estate.update(i / 24, 0, eye);
+    school.children.forEach((fish, j) => {
+      const pos = fish.position;
+      assert.ok(Math.hypot(pos.x, pos.z) < 1.92 && pos.y > 0 && pos.y < 0.059);
+      for (const other of school.children.slice(j + 1)) assert.ok(pos.distanceTo(other.position) > 0.7);
+    });
+  }
+  assert.ok(school.children.every((f, i) => f.position.distanceTo(starts[i]) > 0.2));
+  yard.season('winter');
+  estate.update(53, 1, eye);
+  assert.equal(school.visible, false);
+  yard.season('spring');
+  estate.update(54, 0, eye);
+  assert.equal(school.visible, true);
 });
 
 test('菜园扩建后种植面积至少为原来的三倍，后排抬高，成熟蔬菜互不遮挡选区', () => {
@@ -426,6 +522,23 @@ test('狗、三花猫、两只鸡始终在岸上，三只鸭子在河道内游�
   pack.update(1 / 30, { ...autumn, reduce: true }, 0);
   pets.forEach((a, i) => assert.ok(a.root.position.equals(rest[i])));
 });
+test('全院取景给鸭群游动和底部返回按钮留出间距', () => {
+  const pack = animals(new THREE.Scene());
+  const views = [...sizes, [540, 644], [1280, 720], [1200, 630], [1440, 900]].map(([w, h]) => ({
+    camera: lens('courtyard', w, h),
+    height: h,
+    reserved: w <= 540 ? 124 : h <= 510 ? 62 : 78,
+  }));
+  for (let step = 0; step < 420; step++) {
+    pack.update(1 / 15, autumn, 0);
+    for (const { camera, height, reserved } of views)
+      for (const duck of pack.targets.slice(4)) {
+        const position = at(camera, duck);
+        assert.ok(height * (1 + position.y) * 0.5 >= reserved + 7, duck.userData.label + ' ' + height);
+      }
+  }
+});
+
 test('河边七只动物可以分别点选，响应只作用在选中的动物身上', () => {
   const pack = animals(river);
   pack.update(0, autumn, 0);

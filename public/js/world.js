@@ -6,7 +6,8 @@ import { Blocks, pick, random, shade, target, tint, vec, group } from './blocks.
 import { banks } from './banks.js';
 import { cottage, mailbox, stoneBridge } from './cottage.js';
 
-import { GROUND, HOUSE, PIER, FIELD, BENCH } from './layout.js';
+import { onPath } from './walks.js';
+import { GROUND, HOUSE, PIER, FIELD, BENCH, MAIL, SIGN } from './layout.js';
 export { GROUND, TREE, PIER, FIELD, BENCH } from './layout.js';
 
 const stones = [0xbabdb9, 0x9da19e, 0xaaa9a3, 0x969897, 0xb9b4ac, 0xb3afa5];
@@ -106,8 +107,11 @@ function bank(scene, rng) {
       (x > HOUSE.x - 4.48 && x < HOUSE.x + 2.63 && z < HOUSE.z + 0.7 && z > HOUSE.z - 4.54)
     )
       continue;
-    const path = Math.abs(x + 2.22 - z * 0.532) < 0.84 || (Math.abs(z + 2.37) < 0.51 && x > -4.35 && x < 4.61);
-    if (path || (x > -6.98 && x < -4.66 && z > -0.88 && z < 1.57)) continue;
+    const run =
+      (x > -7 && x < -4.28 && z > -0.88 && z < 1.57) ||
+      (x > 1.725 && x < 4.585 && z > -7.34 && z < -4.119) ||
+      (x > -8.384 && x < -6.023 && z > -7.682 && z < -3.164);
+    if (onPath(x, z, 0.19) || run) continue;
     const s = 0.36 + rng() * 0.65;
     for (let j = 0; j < 3; j++) {
       const h = (0.125 + rng() * 0.224) * s;
@@ -130,28 +134,6 @@ function bank(scene, rng) {
       petals.add(x, GROUND + h, z, 0.084, 0.067, 0.074, pick(rng, [0xfff9de, 0xfff9e4, 0xeab868, 0xffcf94]));
     }
   }
-  for (let i = 0; i < 13; i++) {
-    const z = HOUSE.z + 1.18 + i * 0.371;
-    for (let j = -1; j <= 1; j++) {
-      const x = -2.338 + z * 0.534 + j * 0.439;
-      if (z > shore(x) - 1.32) continue;
-      stone.add(x, GROUND - 0.022, z, 0.431, 0.089, 0.359, pick(rng, stones), 0, -0.064, 0);
-    }
-  }
-  for (let j = 0; j < 18; j++) {
-    stone.add(
-      -3.221 + j * 0.415,
-      GROUND - 0.011,
-      -2.156 - 0.056 * Math.sin(j * 0.54) - j * 0.033,
-      0.402,
-      0.078,
-      0.698,
-      pick(rng, stones),
-      0,
-      rng() * 0.13,
-      0,
-    );
-  }
   stone.build(scene);
   const turf = grass.build(scene, new THREE.MeshLambertMaterial({ vertexColors: true }));
   const leaves = plants.build(scene);
@@ -169,10 +151,10 @@ function yard(scene, rng) {
     ice = new Blocks();
   for (const [cx, cz, n] of [
     [-3.64, 0.525, 22],
-    [-4.958, -1.503, 19],
-    [-2.405, -3.461, 13],
-    [3.874, -4.524, 11],
-    [5.926, -6.72, 11],
+    [-5.36, -2.286, 19],
+    [-1.148, -3.688, 13],
+    [2.837, -4.384, 11],
+    [6.007, -8.723, 11],
   ]) {
     const size = 0.808;
     for (let i = 0; i < n; i++) {
@@ -322,14 +304,16 @@ export function landscape(scene) {
   for (let i = 0; i < 26; i++)
     bamboo(grove, -10.562 - rng() * 1.798, GROUND, 3.57 - rng() * 2.645, 1.626 + rng() * 2.866, 1.02, rng);
   for (let i = 0; i < 13; i++)
-    bamboo(grove, -13.795 - rng() * 0.496, GROUND, -10.68 - rng() * 2.035, 1.479 + rng() * 1.821, 0.77, rng);
+    bamboo(grove, -15.39 - rng() * 0.573, GROUND, -9.804 - rng() * 3.941, 1.479 + rng() * 1.821, 0.77, rng);
   for (let i = 0; i < 8; i++)
-    bamboo(grove, -6.184 - rng() * 0.664, GROUND, 2.051 + rng() * 0.35, 1.642 + rng() * 0.947, 0.633, rng);
+    bamboo(grove, -7.117 - rng() * 0.435, GROUND, 2.141 + rng() * 0.35, 1.642 + rng() * 0.947, 0.633, rng);
   const rear = random(6711);
   for (const [x, z, count, height] of [
-    [-8.84, -28.13, 9, 3.66],
-    [-13.64, -18.36, 11, 4.04],
-    [3.78, -24.32, 7, 2.92],
+    [-9.263, -30.928, 9, 3.66],
+    [-15.25, -18.38, 11, 4.04],
+    [3.49, -23.9, 7, 2.92],
+    [-12.95, -25.412, 11, 3.775],
+    [6.837, -14.233, 8, 2.883],
   ]) {
     for (let i = 0; i < count; i++) {
       const u = x + (rear() - 0.5) * 1.18,
@@ -362,8 +346,8 @@ export function landscape(scene) {
   for (let i = 0; i < 6; i++)
     shade(scene, HOUSE.x + 1.282 - i * 0.487, GROUND + 0.025, HOUSE.z + 0.514, 1.739, 2.31, 0.226);
   const chair = bench(scene);
-  const mail = mailbox(scene, HOUSE.x + 0.345, GROUND, -0.862);
-  const post = group(scene, -2.514, GROUND, -2.936);
+  const mail = mailbox(scene, MAIL.x, GROUND, MAIL.z);
+  const post = group(scene, SIGN.x, GROUND, SIGN.z);
   const sign = new Blocks();
   sign.add(0, 0.33, 0, 0.086, 0.66, 0.073, 0x6d4934);
   sign.add(0, 0.639, 0, 0.528, 0.237, 0.083, 0x97734a);

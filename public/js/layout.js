@@ -1,29 +1,35 @@
-export const HOUSE = { x: -4.82, z: -5.184, angle: 0.054 };
-export const BENCH = { x: 4.232, z: -3.235 };
-export const TREE = { x: 4.905, z: -5.45 };
+export const HOUSE = { x: -5.66, z: -10.18, angle: 0.054 };
+export const BENCH = { x: 4.628, z: -6.347 };
+export const TREE = { x: 5.17, z: -8.296 };
 export const PIER = { x: -0.893, z: 0.345 };
-export const FIELD = { x: 0.896, z: -5.728, scale: 1.87, terrace: 0.315 };
+export const FIELD = { x: 0.776, z: -10.426, scale: 1.87, terrace: 0.315 };
+export const PAVILION = { x: -10.145, z: -23.55 };
+export const POND = { x: -1.286, z: -23.86 };
+export const TEA = { x: -2.555, z: -17.356 };
+export const MAIL = { x: -4.443, z: -2.146 };
+export const SIGN = { x: -1.808, z: -3.051 };
 export const GROUND = 0.54;
 export const WATER = 0.073;
 
 export const BOUNDARY = [
-  [-8.862, 2.316],
-  [-12.639, 0.712],
-  [-14.683, -5.588],
-  [-15.542, -14.54],
-  [-14.558, -21.853],
-  [-11.723, -27.845],
-  [-7.864, -30.627],
-  [-2.633, -31.538],
-  [1.62, -30.707],
-  [3.67, -27.637],
-  [5.55, -23.48],
-  [7.64, -18.38],
-  [9.209, -14.66],
-  [9.184, -10.838],
-  [7.901, -7.212],
-  [5.813, -4.283],
+  [-10.68, 0.08],
+  [-14.48, -1.52],
+  [-16.59, -6.3],
+  [-17.38, -14.75],
+  [-16.563, -22.656],
+  [-12.088, -30.226],
+  [-8.372, -32.742],
+  [-2.683, -33.86],
+  [0.427, -32.216],
+  [2.468, -29.12],
+  [4.503, -24.85],
+  [6.998, -18.839],
+  [8.462, -14.91],
+  [8.175, -11.35],
+  [6.847, -8.142],
+  [5.613, -5.756],
 ];
+export const MOON = { x: (BOUNDARY[6][0] + BOUNDARY[7][0]) / 2, z: (BOUNDARY[6][1] + BOUNDARY[7][1]) / 2 };
 const sides = BOUNDARY.map(([x, z], index) => {
   const [u, v] = BOUNDARY[(index + 1) % BOUNDARY.length];
   const length = Math.hypot(u - x, v - z);

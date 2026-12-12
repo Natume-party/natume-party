@@ -58,10 +58,10 @@ export function createSky(scene) {
 
   const hemi = new THREE.HemisphereLight(0xdbedff, 0xd6c9b8, 1.79);
   const sun = new THREE.DirectionalLight(0xfff3d9, 2.42);
-  sun.target.position.set(-3.1, 0, -14.5);
+  sun.target.position.set(-4.75, 0, -15.96);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -21.5, right: 21.5, top: 21.5, bottom: -21.5, near: 0.1, far: 62 });
+  Object.assign(sun.shadow.camera, { left: -23.1, right: 23.1, top: 23.1, bottom: -23.1, near: 0.1, far: 62 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.019;
   sun.shadow.bias = -0.00025;

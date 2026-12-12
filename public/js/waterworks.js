@@ -1,4 +1,5 @@
 import { FIELD } from './layout.js';
+import { onPath } from './walks.js';
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, group, random, vec, tint, target, TAU, halo } from './blocks.js';
 import { shore, tributary } from './valley.js';
@@ -321,14 +322,31 @@ function channel(scene, uniforms) {
   const x = 1.536,
     z = shore(x) + 0.065;
   const run = 0.329;
-  for (let k = 0; k < 11; k++) {
-    const u = k / 10,
-      px = FIELD.x + 0.197 + u * (x - FIELD.x - 0.197),
-      pz = FIELD.z + 1.123 * FIELD.scale + u * (z - FIELD.z - 1.123 * FIELD.scale);
-    if (Math.abs(pz + 2.548) < 0.387) b.add(px, 0.668, pz, 0.344, 0.071, 0.244, 0x918d81, 0, 0.311);
-    b.add(px, 0.563, pz, 0.212, 0.076, 0.293, 0x605c50);
-    b.add(px, 0.607, pz, 0.168, 0.016, 0.252, 0x69918d);
-    for (const s of [-1, 1]) b.add(px + 0.105 * s, 0.616, pz, 0.031, 0.061, 0.293, 0xa9a598);
+  const fromX = FIELD.x + 0.197,
+    fromZ = FIELD.z + 1.123 * FIELD.scale;
+  const distance = Math.hypot(x - fromX, z - fromZ),
+    angle = Math.atan2(x - fromX, z - fromZ);
+  const count = Math.ceil(distance / 0.272),
+    step = distance / count;
+  for (let k = 0; k < count; k++) {
+    const t = (k + 0.5) / count,
+      px = fromX + t * (x - fromX),
+      pz = fromZ + t * (z - fromZ);
+    if (onPath(px, pz, 0.18)) b.add(px, 0.659, pz, 0.447, 0.051, step - 0.009, 0x918d81, 0, angle);
+    b.add(px, 0.563, pz, 0.212, 0.076, step + 0.001, 0x605c50, 0, angle);
+    b.add(px, 0.607, pz, 0.168, 0.016, step + 0.001, 0x69918d, 0, angle);
+    for (const s of [-1, 1])
+      b.add(
+        px + 0.105 * s * Math.cos(angle),
+        0.616,
+        pz - 0.105 * s * Math.sin(angle),
+        0.031,
+        0.061,
+        step - 0.002,
+        0xa9a598,
+        0,
+        angle,
+      );
   }
   for (const s of [-1, 1]) {
     b.add(x + s * 0.192, 0.282, z, 0.079, 0.556, 0.197, 0x939184);
