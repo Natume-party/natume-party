@@ -248,11 +248,11 @@ function selectBed(i) {
 }
 function listPlaces() {
   const places =
-    state.view === 'garden' || state.view === 'fishing'
+    state.view === 'garden' || state.view === 'fishing' || state.view === 'aqueduct'
       ? [
           ['river', '回到河边'],
           ['door', '走进书斋'],
-          state.view === 'garden' ? ['fishing', '河边垂钓'] : ['garden', '照看小菜园'],
+          state.view === 'garden' ? ['fishing', '河边垂钓'] : ['irrigate', '去菜园浇水'],
           ['art', '四时山水'],
         ]
       : state.view === 'room'
@@ -267,13 +267,17 @@ function listPlaces() {
             ['fishing', '河边垂钓'],
             ['tree', '摇枣树'],
             ['fruit', '拾枣子'],
+            ['aqueduct', '远眺渡槽'],
+            ['courtyard', '全院俯览'],
+            ['latest', '纸船 · 日记'],
             ['rest', '长椅 · 静赏'],
             ['natume', '打招呼'],
           ];
   $('#places').replaceChildren(...places.map(([id, label]) => button(label, () => act(id))));
 }
-function navigate(view) {
+function navigate(view, resetFrame = false) {
   if (!world) return;
+  const last = state.view;
   quiet(false);
   state.view = view;
   audio.update({ indoors: view === 'room' });
@@ -283,12 +287,18 @@ function navigate(view) {
   $('#journey').classList.remove('bite');
   $('#journey').textContent = view === 'river' ? '走进书斋' : '回到河边';
   $('#garden-entry').hidden = view === 'garden';
+  $('#lookout').hidden = view !== 'river';
+  $('#overview').hidden = view !== 'river';
   cast.reset();
-  world.navigate(view);
-  if (view === 'garden') selectBed(bed);
-  else showPanel(null);
+  world.navigate(view, resetFrame);
+  if (view === 'garden') {
+    selectBed(bed);
+    $('#patches').children[bed].focus({ preventScroll: true });
+  } else showPanel(null);
   listPlaces();
   syncLink();
+  if (view === 'aqueduct' || view === 'courtyard') $('#journey').focus({ preventScroll: true });
+  else if (last === 'aqueduct' && view === 'river') $('#lookout').focus({ preventScroll: true });
 }
 function syncLink() {
   const url = new URL(location.href);
@@ -310,7 +320,7 @@ function preset(key) {
   state.hour = v.hour;
   state.realtime = false;
   refreshClock();
-  navigate(v.view);
+  navigate(v.view, true);
 }
 for (const [key, v] of Object.entries(VIEWS)) {
   const choice = button(v.title, () => preset(key));
@@ -336,6 +346,20 @@ function act(id, item) {
   if (!id) return;
   if (id.startsWith('journal:')) {
     hut.open('diary', id.slice(8));
+    return;
+  }
+  if (id === 'latest') {
+    hut.latestDiary().then((post) => hut.open('diary', post?.slug));
+    return;
+  }
+  if (id === 'irrigate') {
+    const dry = state.garden.beds.findIndex((b) => b && b.watered === null);
+    if (dry !== -1) bed = dry;
+    navigate('garden');
+    return;
+  }
+  if (id === 'aqueduct' || id === 'courtyard') {
+    navigate(id);
     return;
   }
   if (id === 'river') {
@@ -400,7 +424,8 @@ $('#card-content').addEventListener('click', (e) => {
   const query = new URL(a.href).searchParams;
   const scene = query.get('view'),
     season = query.get('season');
-  if (!Object.hasOwn(VIEWS, season) && !['garden', 'room', 'fishing'].includes(scene)) return;
+  if (!Object.hasOwn(VIEWS, season) && !['garden', 'room', 'fishing', 'aqueduct', 'courtyard'].includes(scene))
+    return;
   e.preventDefault();
   if (Object.hasOwn(VIEWS, season)) {
     preset(season);
@@ -429,6 +454,8 @@ $('#journey').onclick = () => {
 };
 $('#return').onclick = () => navigate('river');
 $('#garden-entry').onclick = () => navigate('garden');
+$('#lookout').onclick = () => navigate('aqueduct');
+$('#overview').onclick = () => navigate('courtyard');
 $('#field-open').onclick = () => selectBed(bed);
 $('#quiet').onclick = () => quiet(true);
 $('#resume').onclick = () => quiet(false);
@@ -563,7 +590,8 @@ try {
   books.then((index) => world.addBooks(index));
   body.classList.add('ready');
   $('#loading').hidden = true;
-  if (['garden', 'room', 'fishing'].includes(params.get('view'))) navigate(params.get('view'));
+  if (['garden', 'room', 'fishing', 'aqueduct', 'courtyard'].includes(params.get('view')))
+    navigate(params.get('view'), true);
 } catch (err) {
   console.error('场景初始化失败', err);
   fail();

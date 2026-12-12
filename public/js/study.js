@@ -1,3 +1,4 @@
+import { aqueduct } from './aqueduct.js';
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, group, lantern, lattice, pick, random, shade, target, tint, vec, TAU } from './blocks.js';
 import { bamboo } from './world.js';
@@ -417,6 +418,9 @@ function scenery(scene, rng) {
 
 export function study() {
   const scene = new THREE.Scene();
+  const crossing = group(scene, 0, -2.446, -6.1);
+  crossing.scale.setScalar(0.676);
+  const conduit = aqueduct(scene, crossing);
   const sky = createSky(scene),
     weather = precipitation(scene, true);
   const rng = random(11),
@@ -500,6 +504,7 @@ export function study() {
   const warm = new THREE.Color(0xffdfb4);
   function update(state, camera, t, dt) {
     const night = sky.update(state, t);
+    conduit.update(state, sky, night, t);
     sky.sun.intensity *= 0.468;
     artwork.color.setScalar(1 - 0.591 * night);
     sky.hemi.intensity *= 0.861;

@@ -1063,3 +1063,114 @@ body:has(.popup:not([hidden])) #fish-status {
     right: auto;
   }
 }
+
+#lookout {
+  padding: 0 14px;
+}
+@media (max-width: 938px) {
+  #lookout span,
+  #garden-entry span {
+    display: none;
+  }
+  #lookout,
+  #garden-entry {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 540px) and (min-width: 404px) {
+  #lookout span,
+  #garden-entry span {
+    display: inline;
+  }
+}
+@media (max-width: 403px) and (min-width: 368px) {
+  #lookout > svg,
+  #garden-entry > svg {
+    display: none;
+  }
+  #lookout span,
+  #garden-entry span {
+    display: inline;
+  }
+}
+@media (max-width: 366px) {
+  .bottom .actions {
+    gap: 4px;
+  }
+  #weather {
+    padding: 0 7px;
+  }
+  #season-name {
+    display: none;
+  }
+}
+@media (max-height: 580px) {
+  #explore,
+  #panel,
+  #gallery {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 541px) and (max-width: 621px) {
+  .bottom {
+    column-gap: 12px;
+  }
+  #journey {
+    min-width: 136px;
+    padding-inline: 20px;
+    letter-spacing: 0.06em;
+  }
+  #weather {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 412px) and (min-width: 404px) {
+  #lookout > svg,
+  #garden-entry > svg {
+    display: none;
+  }
+}
+@media (max-width: 367px) {
+  #lookout > svg,
+  #garden-entry > svg {
+    display: none;
+  }
+  #lookout span,
+  #garden-entry span {
+    display: inline;
+  }
+}
+
+#overview {
+  min-height: 46px;
+}
+@media (max-width: 500px) {
+  #overview {
+    padding: 0 8px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #overview svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .top .actions {
+    gap: 4px;
+  }
+  .top {
+    gap: 4px;
+  }
+  #brand {
+    font-size: 22px;
+    gap: 5px;
+  }
+  #menu {
+    padding: 0 8px;
+    gap: 4px;
+  }
+}

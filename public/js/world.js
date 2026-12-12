@@ -1,62 +1,18 @@
+import { courtyard } from './courtyard.js';
+import { shore, nearShore, fbm, valley, tributary } from './valley.js';
+export { shore, riverZ, riverWidth, nearShore } from './valley.js';
 import * as THREE from '../vendor/three.module.js';
-import { Blocks, pick, random, shade, target, tint, vec, clamp, group, TAU } from './blocks.js';
+import { Blocks, pick, random, shade, target, tint, vec, group } from './blocks.js';
+import { banks } from './banks.js';
 import { cottage, mailbox, stoneBridge } from './cottage.js';
 
-export const GROUND = 0.54;
-export const BENCH = { x: 2.082, z: -2.314 };
-export const TREE = { x: 2.97, z: -4.13 };
-export const PIER = { x: -0.893, z: 0.345 };
-export const FIELD = { x: 0.397, z: -4.396 };
-export const shore = (x) => {
-  const k = clamp(x, -6, 6);
-  return -0.18 - 0.563 * k - Math.max(0, k) ** 2 * 0.058 + 0.25 * Math.sin((x - k) * 0.46);
-};
-export const riverWidth = (x) => 5.41 + 0.116 * clamp(x, 0, 7);
-export const riverZ = (x) => shore(x) + riverWidth(x) * 0.5;
-
-function hash2(x, z) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-export function hash3(x, y, z) {
-  return hash2((hash2(x, y) * 1e6) | 0, z);
-}
-function vnoise(x, z) {
-  const xi = Math.floor(x),
-    zi = Math.floor(z);
-  const xf = x - xi,
-    zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf),
-    v = zf * zf * (3 - 2 * zf);
-  const a = hash2(xi, zi),
-    b = hash2(xi + 1, zi),
-    c = hash2(xi, zi + 1),
-    d = hash2(xi + 1, zi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-export function fbm(x, z) {
-  let s = 0,
-    amp = 0.5,
-    f = 1;
-  for (let i = 0; i < 4; i++) {
-    s += amp * vnoise(x * f, z * f);
-    f *= 2;
-    amp *= 0.5;
-  }
-  return s / 0.9375;
-}
+import { GROUND, HOUSE, PIER, FIELD, BENCH } from './layout.js';
+export { GROUND, TREE, PIER, FIELD, BENCH } from './layout.js';
 
 const stones = [0xbabdb9, 0x9da19e, 0xaaa9a3, 0x969897, 0xb9b4ac, 0xb3afa5];
 const pebbles = [0x999e8b, 0x738169, 0x888e7e, 0xbbbeb0, 0xa9ab99];
 const shrubs = [0x668548, 0x739744, 0x8aa056, 0x546b38, 0x9dba57];
-const seasons = {
-  spring: [0xc4dd84, 0x9bbf74, 0x71995b, 0x88af69, 0x90bb85],
-  summer: [0x91ac58, 0x66894c, 0x518649, 0x486e41, 0x6ba073],
-  autumn: [0xb6bc77, 0x8fa055, 0x668655, 0x9aab68, 0xb6ad63],
-  winter: [0xf4f7fa, 0xdfecf4, 0xa8b5bb, 0x798e88, 0x8a897a],
-};
+const turfColor = { spring: 0x97b26d, summer: 0x78965f, autumn: 0x899f69, winter: 0xf4f7fa };
 
 function bank(scene, rng) {
   const stone = new Blocks(),
@@ -65,17 +21,17 @@ function bank(scene, rng) {
     petals = new Blocks();
   const zStep = 0.178,
     breadth = 0.324;
-  const a = -78,
-    b = 78;
+  const a = -132,
+    b = 132;
   for (let ix = a; ix <= b; ix++) {
     const x = ix * breadth;
     const line = Math.round(shore(x) / zStep) * zStep;
-    const near =
-      Math.round((shore(x) + riverWidth(x) + 5.14 * Math.exp(-((x - 0.38) ** 2) / 11.94)) / zStep) * zStep;
+    const near = Math.round(nearShore(x) / zStep) * zStep;
     for (const side of [-1, 1]) {
       const edge = side === -1 ? line : near,
-        yard = side === -1 && x > -8 && x < 3.8;
-      const length = 29 + Math.sin(x * 0.14) * 2;
+        yard = side === -1 && x > -9.8 && x < 5.5;
+      if (side === -1 && tributary(x, edge) < 0.31) continue;
+      const length = 2.23;
       const v = fbm(x * 0.36 + 9, 17 + side);
       grass.add(
         x,
@@ -146,12 +102,12 @@ function bank(scene, rng) {
       z = -12 + rng() * 16;
     if (
       z > shore(x) - 0.93 ||
-      (x > -1.4 && x < 2.3 && z < -2.6 && z > -6.6) ||
-      (x > -5.8 && x < -1.22 && z < -3.2 && z > -7.6)
+      (Math.abs(x - FIELD.x) < 1.59 * FIELD.scale && Math.abs(z - FIELD.z) < 1.19 * FIELD.scale) ||
+      (x > HOUSE.x - 4.48 && x < HOUSE.x + 2.63 && z < HOUSE.z + 0.7 && z > HOUSE.z - 4.54)
     )
       continue;
-    const path = Math.abs(x + 2.22 - z * 0.3) < 0.814 || (Math.abs(z + 2.17) < 0.51 && x > -2.9 && x < 2.23);
-    if (path) continue;
+    const path = Math.abs(x + 2.22 - z * 0.532) < 0.84 || (Math.abs(z + 2.37) < 0.51 && x > -4.35 && x < 4.61);
+    if (path || (x > -6.98 && x < -4.66 && z > -0.88 && z < 1.57)) continue;
     const s = 0.36 + rng() * 0.65;
     for (let j = 0; j < 3; j++) {
       const h = (0.125 + rng() * 0.224) * s;
@@ -174,19 +130,19 @@ function bank(scene, rng) {
       petals.add(x, GROUND + h, z, 0.084, 0.067, 0.074, pick(rng, [0xfff9de, 0xfff9e4, 0xeab868, 0xffcf94]));
     }
   }
-  for (let i = 0; i < 9; i++) {
-    const z = -2.565 + i * 0.385;
+  for (let i = 0; i < 13; i++) {
+    const z = HOUSE.z + 1.18 + i * 0.371;
     for (let j = -1; j <= 1; j++) {
-      const x = -2.43 + z * 0.34 + j * 0.419;
+      const x = -2.338 + z * 0.534 + j * 0.439;
       if (z > shore(x) - 1.32) continue;
-      stone.add(x, GROUND - 0.022, z, 0.412, 0.089, 0.371, pick(rng, stones), 0, -0.064, 0);
+      stone.add(x, GROUND - 0.022, z, 0.431, 0.089, 0.359, pick(rng, stones), 0, -0.064, 0);
     }
   }
-  for (let j = 0; j < 10; j++) {
+  for (let j = 0; j < 18; j++) {
     stone.add(
-      -2.317 + j * 0.426,
+      -3.221 + j * 0.415,
       GROUND - 0.011,
-      -2.072 - 0.07 * Math.sin(j),
+      -2.156 - 0.056 * Math.sin(j * 0.54) - j * 0.033,
       0.402,
       0.078,
       0.698,
@@ -201,87 +157,8 @@ function bank(scene, rng) {
   const leaves = plants.build(scene);
   const flower = petals.build(scene);
   return (season) => {
-    turf.material.color.set(seasons[season][0]);
+    turf.material.color.set(turfColor[season]);
     leaves.visible = flower.visible = season !== 'winter';
-  };
-}
-
-function treeLine(scene, rng) {
-  const crowns = Array.from({ length: 4 }, () => new Blocks()),
-    trunks = new Blocks();
-  const geo = new THREE.PlaneGeometry(59, 60, 160, 120);
-  geo.rotateX(-Math.PI / 2);
-  const xyz = geo.attributes.position;
-  const baseHeight = (x, z) => {
-    const radius = Math.hypot(x, z);
-    const shoreDistance = Math.abs(z - riverZ(x));
-    const cover = clamp((radius - 10) / 8, 0, 1) * clamp((shoreDistance - 6) / 3, 0, 1);
-    return (
-      GROUND -
-      0.13 +
-      cover *
-        (0.93 + 2.3 * fbm(x * 0.179 - 10, z * 0.171 + 23) + 0.47 * Math.sin(x * 0.56) + 0.301 * Math.cos(z * 1.28))
-    );
-  };
-  for (let i = 0; i < xyz.count; i++) {
-    const x = xyz.getX(i),
-      z = xyz.getZ(i);
-    const y = baseHeight(x, z);
-    xyz.setY(i, Math.abs(z - riverZ(x)) < 6.9 ? -0.808 : y);
-  }
-  geo.computeVertexNormals();
-  const hill = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x729264 }));
-  hill.receiveShadow = true;
-  scene.add(hill);
-  const village = new Blocks();
-  const sites = [];
-  for (let i = 0; i < 15; i++) {
-    const a = (TAU * (i + 0.31)) / 15;
-    const r = 18.4 + 1.62 * rng(),
-      x = Math.cos(a) * r,
-      z = Math.sin(a) * r;
-    if (Math.abs(z - riverZ(x)) < 8) continue;
-    const y = baseHeight(x, z),
-      h = 0.741 + rng() * 0.761;
-    sites.push({ x, z });
-    village.add(x, (y + h) / 2, z, 2.113, y + h, 1.634, 0xeeeade);
-    for (let k = 0; k <= 5; k++) village.add(x, y + h + k * 0.113, z, 2.371, 0.116, 1.992 - k * 0.311, 0x384857);
-    for (const offset of [-1, 0, 1])
-      village.add(x + offset * 0.656, y + h - 0.38, z + 0.822, 0.26, 0.513, 0.05, 0x584435);
-  }
-  village.build(scene, undefined, false);
-  for (let i = 0; i < 960; i++) {
-    const angle = TAU * rng(),
-      r = 10.21 + rng() * 14.89,
-      x = Math.cos(angle) * r,
-      z = Math.sin(angle) * r;
-    if (Math.abs(z - riverZ(x)) < 6.71 || sites.some((p) => Math.hypot(p.x - x, p.z - z) < 1.871)) continue;
-    const v = fbm(x * 0.211, z * 0.281);
-    const h = (0.33 + rng() * 1.331) * (0.384 + v * 1.423);
-    const batch = crowns[i % 4],
-      base = baseHeight(x, z);
-    const width = 0.343 + h * 0.276;
-    trunks.add(x, base + h * 0.375, z, 0.086, h * 0.91, 0.094, 0x675941);
-    for (let j = 0; j < 14; j++) {
-      const a = rng() * TAU,
-        f = rng(),
-        s = width * (0.32 + rng() * 0.53);
-      batch.add(
-        x + Math.cos(a) * f * width,
-        base + h * (0.842 + 0.264 * rng() - 0.276 * f),
-        z + Math.sin(a) * f * width,
-        s,
-        s * 0.83,
-        s,
-        tint(0xffffff, 0.61 + 0.377 * rng()),
-      );
-    }
-  }
-  trunks.build(scene, undefined, false);
-  const groves = crowns.map((b) => b.build(scene, new THREE.MeshLambertMaterial({ vertexColors: true }), false));
-  return (season) => {
-    groves.forEach((m, i) => m.material.color.set(seasons[season][i + 1]));
-    hill.material.color.set(season === 'winter' ? 0xc7dbe7 : 0x637d55);
   };
 }
 
@@ -293,9 +170,9 @@ function yard(scene, rng) {
   for (const [cx, cz, n] of [
     [-3.64, 0.525, 22],
     [-4.958, -1.503, 19],
-    [-1.242, -3.256, 13],
-    [2.943, -3.05, 11],
-    [4.47, -5.327, 11],
+    [-2.405, -3.461, 13],
+    [3.874, -4.524, 11],
+    [5.926, -6.72, 11],
   ]) {
     const size = 0.808;
     for (let i = 0; i < n; i++) {
@@ -344,8 +221,8 @@ function yard(scene, rng) {
     }
     ice.add(x, GROUND + 0.011, z - 0.12, w * 1.424, 0.029, 0.264, 0xe6edf3);
   }
-  for (const x of [-4.721, -2.174]) {
-    const z = -3.324;
+  for (const x of [HOUSE.x - 1.271, HOUSE.x + 1.476]) {
+    const z = HOUSE.z + 0.456;
     b.add(x, GROUND + 0.114, z, 0.72, 0.229, 0.367, 0x92938d);
     b.add(x, GROUND + 0.234, z, 0.787, 0.066, 0.406, 0xb5b4a7);
     for (let j = 0; j < 16; j++) {
@@ -438,28 +315,55 @@ function bench(scene) {
 export function landscape(scene) {
   const rng = random(8812);
   const changeGround = bank(scene, rng),
-    changeTrees = treeLine(scene, rng),
+    hills = valley(scene),
     changeYard = yard(scene, rng);
   const grove = new Blocks(),
     snow = new Blocks();
   for (let i = 0; i < 26; i++)
-    bamboo(grove, -6.51 - rng() * 2.04, GROUND, rng() * 6 - 5, 2.59 + rng() * 3.92, 1.02, rng);
+    bamboo(grove, -10.562 - rng() * 1.798, GROUND, 3.57 - rng() * 2.645, 1.626 + rng() * 2.866, 1.02, rng);
   for (let i = 0; i < 13; i++)
-    bamboo(grove, 0.236 - rng() * 1.86, GROUND, -8.22 - rng() * 1.27, 1.944 + rng() * 2.71, 0.77, rng);
+    bamboo(grove, -13.795 - rng() * 0.496, GROUND, -10.68 - rng() * 2.035, 1.479 + rng() * 1.821, 0.77, rng);
   for (let i = 0; i < 8; i++)
-    bamboo(grove, -4.129 - rng() * 0.62, GROUND, 2.151 + rng() * 0.263, 2.146 + rng() * 1.091, 0.692, rng);
-  grove.build(scene);
+    bamboo(grove, -6.184 - rng() * 0.664, GROUND, 2.051 + rng() * 0.35, 1.642 + rng() * 0.947, 0.633, rng);
+  const rear = random(6711);
+  for (const [x, z, count, height] of [
+    [-8.84, -28.13, 9, 3.66],
+    [-13.64, -18.36, 11, 4.04],
+    [3.78, -24.32, 7, 2.92],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const u = x + (rear() - 0.5) * 1.18,
+        v = z + (rear() - 0.5) * 1.64;
+      bamboo(grove, u, GROUND, v, height * (0.43 + 0.61 * rear()), 0.83, rear);
+    }
+  }
+  const stalks = grove.build(scene);
+  const foliageMat = stalks.material;
+  stalks.material = foliageMat.clone();
+  stalks.material.onBeforeCompile = (shader) => {
+    foliageMat.onBeforeCompile(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <alphatest_fragment>',
+      `
+      if(length(vViewPosition)<5.481)discard;
+      #include <alphatest_fragment>
+    `,
+    );
+  };
+  const shoreLife = banks(scene);
+  const estate = courtyard(scene);
   const hut = cottage(scene, GROUND);
   const bridge = stoneBridge(
     scene,
-    vec(3.798, 0, shore(3.798) - 0.251),
-    vec(6.345, 0, shore(6.345) + riverWidth(6.345) + 0.216),
+    vec(5.657, 0, shore(5.657) - 0.304),
+    vec(8.353, 0, nearShore(8.353) + 0.637),
     GROUND,
   );
-  for (let i = 0; i < 6; i++) shade(scene, -2.368 - i * 0.289, GROUND + 0.025, -3.266, 1.739, 2.31, 0.226);
+  for (let i = 0; i < 6; i++)
+    shade(scene, HOUSE.x + 1.282 - i * 0.487, GROUND + 0.025, HOUSE.z + 0.514, 1.739, 2.31, 0.226);
   const chair = bench(scene);
-  const mail = mailbox(scene, -3.143, GROUND, -0.591);
-  const post = group(scene, -1.706, GROUND, -2.767);
+  const mail = mailbox(scene, HOUSE.x + 0.345, GROUND, -0.862);
+  const post = group(scene, -2.514, GROUND, -2.936);
   const sign = new Blocks();
   sign.add(0, 0.33, 0, 0.086, 0.66, 0.073, 0x6d4934);
   sign.add(0, 0.639, 0, 0.528, 0.237, 0.083, 0x97734a);
@@ -478,12 +382,17 @@ export function landscape(scene) {
   const frost = snow.build(scene, undefined, false);
   return {
     hut,
+    hills,
+    bridge,
+    estate,
     targets: [hut.hit, mail, chair, signHit],
     season(s) {
       changeGround(s);
-      changeTrees(s);
+      hills.season(s);
       changeYard(s);
-      frost.visible = bridge.visible = s === 'winter';
+      shoreLife(s);
+      estate.season(s);
+      frost.visible = bridge.frost.visible = s === 'winter';
     },
   };
 }

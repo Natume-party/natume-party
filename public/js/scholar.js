@@ -67,23 +67,39 @@ function legs(parent, seated) {
 
 function rod(parent) {
   const b = new Blocks();
+  const point = (t) => vec(0.11 + t * 0.94, 0.304 + 1.149 * t - 0.44 * t * t, 0.342 + 1.051 * t);
   for (let i = 0; i < 10; i++) {
-    const point = (t) => vec(0.11 + t * 0.94, 0.304 + 1.149 * t - 0.44 * t * t, 0.342 + 1.051 * t);
     const d = 0.026 - (0.016 * i) / 10;
     b.beam(point(i / 10), point((i + 1) / 10), d, d, i % 2 === 0 ? 0xae7943 : 0xc69258);
   }
   const root = group(parent, 0, 0, 0);
-  const shaft = b.build(root);
-  const float = group(root, 1.05, -0.576, 1.393);
+  b.build(root);
+  const tip = point(1);
+  const float = group(root, tip.x, -0.576, tip.z);
   const colour = new Blocks();
   colour.add(0, 0, 0, 0.079, 0.075, 0.075, 0xc9442a);
   colour.add(0, 0.043, 0, 0.056, 0.032, 0.054, 0xffedcf);
   colour.build(float);
   const line = new Blocks();
-  line.add(1.05, 0.2, 1.393, 0.005, 1.612, 0.005, 0xf5e3ba);
-  line.build(root, undefined, false);
-  const hit = target(float, 'cast', '抛竿', 0, 0, 0, 0.53, 0.46, 0.53);
-  return { root, float, shaft, hit };
+  line.add(0, 0, 0, 0.005, 1, 0.005, 0xf5e3ba);
+  const thread = line.build(root, undefined, false);
+  function setDepth(y) {
+    float.position.y = y;
+    thread.position.set(tip.x, (tip.y + y) / 2, tip.z);
+    thread.scale.y = tip.y - y;
+  }
+  setDepth(float.position.y);
+  const targets = [target(float, 'cast', '抛竿', 0, 0, 0, 0.53, 0.46, 0.53)];
+  const up = vec(0, 1, 0);
+  for (let i = 0; i < 3; i++) {
+    const start = point(0.1 + 0.3 * i);
+    const end = point(0.4 + 0.3 * i);
+    const segment = target(root, 'cast', '抛竿', 0, 0, 0, 0.165, start.distanceTo(end) + 0.024, 0.165);
+    segment.position.lerpVectors(start, end, 0.5);
+    segment.quaternion.setFromUnitVectors(up, end.sub(start).normalize());
+    targets.push(segment);
+  }
+  return { root, float, targets, setDepth };
 }
 
 function book(parent) {
@@ -174,11 +190,13 @@ export function scholar(scene) {
     );
   }
   function cast(phase, t, reduce) {
+    if (pose !== 'fish') return;
+    const inWater = phase === null || phase === 'wait' || phase === 'bite';
     const lift = phase === 'bite' ? 0.089 : 0;
-    fishing.float.position.y = -0.571 - lift + (reduce ? 0 : 0.011 * Math.sin(t * (lift ? 16 : 2.45)));
-    fishing.hit.userData.label = phase === 'bite' || phase === 'wait' ? '提竿' : '抛竿';
-    fishing.root.visible =
-      pose === 'fish' && phase !== 'ready' && phase !== 'caught' && phase !== 'early' && phase !== 'over';
+    const bob = reduce ? 0 : 0.011 * Math.sin(t * (lift ? 16 : 2.45));
+    fishing.setDepth((inWater ? -0.571 - lift : 0.557) + bob);
+    const label = phase === null ? '河边垂钓' : inWater ? '提竿' : '抛竿';
+    for (const part of fishing.targets) part.userData.label = label;
   }
   return {
     root,

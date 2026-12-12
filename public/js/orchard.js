@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { Blocks, group, pick, random, shade, target, tint, vec, TAU, clamp } from './blocks.js';
+import { Blocks, blockSurface, group, pick, random, shade, target, tint, vec, TAU, clamp } from './blocks.js';
 import { GROUND, TREE, shore } from './world.js';
 
 const foliage = {
@@ -17,7 +17,7 @@ function jujube(parent) {
   b.add(0, 0, 0, 0.173, 0.125, 0.142, 0xfbe9d5);
   b.add(0, 0, 0, 0.127, 0.152, 0.165, 0xe8d4bc);
   b.add(-0.041, 0.046, 0.085, 0.037, 0.041, 0.012, 0xffebc7);
-  const fruit = b.build(root, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const fruit = b.build(root, blockSurface());
   const stem = new Blocks();
   stem.add(0, 0.142, 0, 0.018, 0.127, 0.021, 0x654f27);
   stem.add(0.059, 0.148, 0, 0.125, 0.039, 0.057, 0x778e30, 0.49, 0, 0.29);
@@ -161,7 +161,7 @@ export function orchard(scene) {
   bark.build(root);
   const flowers = buds.build(root),
     frost = caps.build(root);
-  const leaves = green.map((p) => p.build(root, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const leaves = green.map((p) => p.build(root, blockSurface()));
   const dates = positions.map(([x, y, z], i) => {
     const d = jujube(root);
     d.root.position.set(x, y, z);
@@ -217,7 +217,7 @@ export function orchard(scene) {
       scene.attach(d.root);
       d.hit ||= target(d.root, 'fruit', '拾起枣子', 0, 0, 0, 0.624, 0.542, 0.646);
       d.hit.userData.date = d;
-      const x = 1.134 + i * 0.505 + rng() * 0.154;
+      const x = TREE.x - 2.579 + i * 0.672 + rng() * 0.122;
       const flight = (0.85 + Math.sqrt(1.13 + 20 * (d.root.position.y - GROUND))) / 10;
       d.vx = (x - d.root.position.x) / (flight * 1.192);
       d.vz = (shore(x) - 0.344 - d.root.position.z) / (flight * 1.173);

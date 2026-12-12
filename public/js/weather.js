@@ -30,6 +30,11 @@ export function precipitation(scene, indoors) {
   rain.renderOrder = snow.renderOrder = 4;
   scene.add(rain, snow);
   return (state, t, night) => {
+    if (!indoors) {
+      const far = state.view === 'aqueduct';
+      rain.position.set(far ? 10 : 0, 0, far ? -26 : 0);
+      snow.position.copy(rain.position);
+    }
     rain.visible = state.rain && state.season !== 'winter';
     snow.visible = state.rain && !rain.visible;
     if (!state.rain) return;

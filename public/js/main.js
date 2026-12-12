@@ -1,8 +1,13 @@
-import { frameFor, clearPolarAngle } from './framing.js';
+import { animals } from './animals.js';
+import { frameFor, cameraGuard, allowPan, obscuredByHouse } from './framing.js';
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { clamp, vec, ease, shade } from './blocks.js';
-import { BENCH, PIER, GROUND, landscape } from './world.js';
+import { clamp, vec, ease, shade, directLight } from './blocks.js';
+import { BENCH, PIER, GROUND, HOUSE } from './layout.js';
+import { landscape } from './world.js';
+import { elevation } from './valley.js';
+import { waterworks } from './waterworks.js';
+import { aqueduct } from './aqueduct.js';
 import { lighting } from './lighting.js';
 import { createSky } from './sky.js';
 import { makeRiver } from './river.js';
@@ -13,9 +18,11 @@ import { study } from './study.js';
 import { scholar } from './scholar.js';
 
 const CAMERA_LIMITS = {
-  river: [7.32, 20, Infinity, 0.163, 1.559],
+  courtyard: [3.31, 56, Infinity, 0.051, 1.724],
+  river: [3.32, 48, Infinity, 0.064, 1.758],
+  aqueduct: [15.9, 29.84, 0.52, 1.18, 1.798],
   room: [4.5, 8.65, 0.211, 1.414, 1.559],
-  garden: [3.2, 7.22, 0.361, 0.284, 1.108],
+  garden: [4.334, 13.625, 0.591, 0.167, 1.29],
   fishing: [3.5, 8, 0.825, 0.163, 1.469],
 };
 
@@ -47,7 +54,8 @@ export function createWorld(state, api) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.06, 260);
   const orbit = camera.clone();
   const controls = new OrbitControls(orbit, canvas);
-  controls.enablePan = false;
+  controls.screenSpacePanning = false;
+  controls.panSpeed = 0.868;
   controls.enableDamping = !state.reduce;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.42;
@@ -57,18 +65,39 @@ export function createWorld(state, api) {
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
   const sky = createSky(scene);
   const land = landscape(scene);
+  const guard = cameraGuard(land.hills.sample);
+  let handMoved = false;
+  controls.addEventListener('start', () => {
+    handMoved = true;
+  });
+  const conduit = aqueduct(scene);
+  const canals = waterworks(scene);
   let room, books;
   const water = makeRiver(scene);
   const tree = orchard(scene);
   const weather = countryside(scene);
   const field = garden(scene);
   const person = scholar(scene);
+  const visitors = animals(scene);
   const contact = shade(scene, 0, 0, 0, 1.16, 0.72, 0.44);
-  const outdoor = [...land.targets, field.hit, person.hit, water.boat.hit, tree.body, tree.crown];
+  const outdoor = [
+    ...visitors.targets,
+    land.hut.backWindow,
+    land.estate.tea,
+    ...land.targets,
+    field.hit,
+    canals.hit,
+    person.hit,
+    water.boat.hit,
+    tree.body,
+    tree.crown,
+    ...conduit.targets,
+  ];
   const bobber = new THREE.Vector3();
   const pointer = new THREE.Vector2(),
     ray = new THREE.Raycaster();
   const seen = new Set();
+  let riverPose, flight;
   let transition = null,
     active = 'river',
     currentSeason = '',
@@ -111,12 +140,16 @@ export function createWorld(state, api) {
     camera.updateProjectionMatrix();
   }
   function frameCamera(view) {
+    guard.reset();
+    handMoved = false;
     const f = frameFor(view, innerWidth, innerHeight);
     controls.enableDamping = false;
     controls.update();
     orbit.position.copy(f.eye);
     controls.target.copy(f.at);
     const [min, max, azimuth, lowAngle, highAngle] = CAMERA_LIMITS[view];
+    controls.enablePan = view === 'river' || view === 'courtyard';
+    controls.touches.TWO = controls.enablePan ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE;
     controls.minDistance = min;
     controls.maxDistance = max;
     controls.minAzimuthAngle = -azimuth;
@@ -127,18 +160,46 @@ export function createWorld(state, api) {
     controls.update();
     controls.saveState();
     controls.enableDamping = !state.reduce;
-    poseCamera();
+    poseCamera(0);
     changed();
   }
-  function poseCamera() {
+  function poseCamera(dt) {
+    if (controls.enablePan) allowPan(orbit.position, controls.target);
     camera.position.copy(orbit.position);
     camera.quaternion.copy(orbit.quaternion);
-    if (active === 'river') {
-      const theta = controls.getAzimuthalAngle();
-      const distance = controls.getDistance();
-      const phi = clearPolarAngle(theta, distance, controls.getPolarAngle());
-      camera.position.setFromSphericalCoords(distance, phi, theta).add(controls.target);
-      camera.lookAt(controls.target);
+    if (controls.enablePan) guard.constrain(camera.position, dt);
+    if (active === 'aqueduct') {
+      const p = camera.position;
+      const focus = controls.target;
+      let height = p.y;
+      const side = ease(clamp((Math.abs(controls.getAzimuthalAngle() - 0.123) - 0.133) / 0.278, 0, 1));
+      for (let i = 1; i <= 16; i++) {
+        const a = i / 16;
+        const h = elevation(focus.x + a * (p.x - focus.x), focus.z + a * (p.z - focus.z));
+        const clearance = 1.829 + side * (a > 0.598 ? 4.012 : 1.376);
+        height = Math.max(height, focus.y + (h + clearance - focus.y) / a);
+      }
+      p.y = height;
+      camera.lookAt(focus);
+    }
+    if (flight) {
+      const t = clamp((performance.now() - flight.start) / 1480, 0, 1);
+      const u = ease(t);
+      const lift = Math.sin(u * Math.PI);
+      const stop = frameFor(active, innerWidth, innerHeight).fov;
+      camera.fov = flight.fov + (stop - flight.fov) * u + lift * 4.5;
+      camera.updateProjectionMatrix();
+      camera.position.lerp(flight.eye, 1 - u);
+      camera.position.y += lift * 8.9;
+      const aim = camera
+        .getWorldDirection(vec(0, 0, 0))
+        .multiplyScalar(controls.getDistance())
+        .add(camera.position);
+      camera.lookAt(flight.focus.clone().lerp(aim, u));
+      if (t >= 1) {
+        flight = null;
+        controls.enabled = true;
+      }
     }
     camera.updateMatrixWorld();
   }
@@ -152,19 +213,45 @@ export function createWorld(state, api) {
     realHeight = h;
     orbit.aspect = camera.aspect = w / h;
     renderer.setSize(w, h);
-    if (change) frameCamera(active);
+    if (change && !handMoved) frameCamera(active);
     else projection(frameFor(active, innerWidth, innerHeight));
   }
-  function goTo(view) {
+  function goTo(view, restore) {
     active = view;
     field.indicator.visible = active === 'garden' && !state.quiet;
     lastMode = '';
     api.tip(null);
     controls.enabled = true;
     frameCamera(view);
+    if (restore && riverPose) {
+      controls.target.copy(riverPose.target);
+      orbit.position
+        .setFromSphericalCoords(riverPose.distance, riverPose.phi, riverPose.theta)
+        .add(controls.target);
+      controls.update();
+      handMoved = riverPose.moved;
+      guard.reset();
+      poseCamera(0);
+    }
     updateGarden();
   }
-  function navigate(view) {
+  function navigate(view, resetFrame) {
+    if (active === 'river' && view !== 'river' && !flight)
+      riverPose = {
+        moved: handMoved,
+        distance: controls.getDistance(),
+        phi: controls.getPolarAngle(),
+        theta: controls.getAzimuthalAngle(),
+        target: controls.target.clone(),
+      };
+    if (resetFrame) riverPose = null;
+    const restore = view === 'river' && active !== 'river' && !resetFrame;
+    const travel =
+      !flight &&
+      !state.reduce &&
+      !resetFrame &&
+      ((active === 'river' && view === 'aqueduct') || (active === 'aqueduct' && view === 'river'));
+    flight = null;
     if (view === 'room' && !room) {
       room = study();
       if (books) room.addBooks(books);
@@ -178,11 +265,20 @@ export function createWorld(state, api) {
     transition = null;
     opening = 0;
     canvas.style.opacity = '';
-    if (!throughDoor || state.reduce || active === view) {
-      goTo(view);
+    if (resetFrame || !throughDoor || state.reduce || active === view) {
+      if (travel) {
+        flight = {
+          eye: camera.position.clone(),
+          focus: controls.target.clone(),
+          fov: camera.fov,
+          start: performance.now(),
+        };
+      }
+      goTo(view, restore);
+      if (flight) controls.enabled = false;
       return;
     }
-    transition = { to: view, start: performance.now(), swapped: false };
+    transition = { to: view, start: performance.now(), swapped: false, restore };
     controls.enabled = false;
     api.tip(null);
   }
@@ -190,7 +286,7 @@ export function createWorld(state, api) {
     const f = clamp((now - transition.start) / 710, 0, 1);
     if (!transition.swapped && f >= 0.52) {
       transition.swapped = true;
-      goTo(transition.to);
+      goTo(transition.to, transition.restore);
       controls.enabled = false;
     }
     const progress = ease(clamp(f < 0.52 ? f / 0.52 : (1 - f) / 0.48, 0, 1));
@@ -223,7 +319,7 @@ export function createWorld(state, api) {
     lastMode = mode;
     if (mode === 'fish') person.place(mode, PIER.x, GROUND + 0.139, PIER.z + 0.076, 0.611);
     if (mode === 'read') person.place(mode, BENCH.x, GROUND + 0.486, BENCH.z, 0.26);
-    if (mode === 'porch') person.place('stand', -3.34, GROUND + 0.856, -3.352, 0.256);
+    if (mode === 'porch') person.place('stand', HOUSE.x + 0.31, GROUND + 0.856, HOUSE.z + 0.428, 0.256);
     if (mode === 'snow') person.place('snow', PIER.x, GROUND + 0.516, PIER.z - 0.681, 0.427);
     const { x, y, z } = person.root.position;
     contact.position.set(x, mode === 'fish' || mode === 'read' ? y - 0.012 : y - 0.509, z);
@@ -231,18 +327,55 @@ export function createWorld(state, api) {
   }
   const targetsAt = () => {
     if (active === 'room') return room.targets;
+    if (active === 'aqueduct') return [];
     if (active === 'garden') return field.targets;
-    if (active === 'fishing') return [person.rod.hit, person.hit];
-    return outdoor;
+    const items = active === 'fishing' ? [person.hit] : outdoor;
+    return person.rod.root.visible ? [...items, ...person.rod.targets] : items;
   };
-  function hit(x, y) {
+  const cursor = vec(0, 0, 0);
+  function clearLine(point, id) {
+    const start = camera.position;
+    if (controls.enablePan && id !== 'door' && obscuredByHouse(start, point)) return false;
+    if (id !== 'aqueduct' && !controls.enablePan) return true;
+    const range = start.distanceTo(point);
+    const steps = Math.min(135, Math.ceil(range / 0.44));
+    for (let i = 1; i < steps; i++) {
+      cursor.lerpVectors(start, point, i / steps);
+      if (Math.max(Math.abs(cursor.x), Math.abs(cursor.z)) >= 63.9) continue;
+      if (land.hills.sample(cursor.x, cursor.z).y > cursor.y + 0.08) return false;
+    }
+    return true;
+  }
+  function hit(x, y, touch) {
+    if (transition || flight) return null;
     pointer.set((2 * x) / realWidth - 1, 1 - (2 * y) / realHeight);
     ray.setFromCamera(pointer, camera);
-    const closest = (meshes) => ray.intersectObjects(meshes, false)[0]?.object;
-    const float = active === 'river' && person.rod.root.visible && closest([person.rod.hit]);
-    const obj = (active === 'river' && closest(tree.fruitHits())) || float || closest(targetsAt());
-    if (obj) return obj.userData;
-    return null;
+    const fruit = controls.enablePan ? tree.fruitHits() : [];
+    const objects = targetsAt();
+    const hits = ray.intersectObjects(objects, false);
+    if (fruit.length) ray.intersectObjects(fruit, false, hits);
+    for (const item of hits) {
+      if (!clearLine(item.point, item.object.userData.id)) continue;
+      return item.object.userData;
+    }
+    if (!touch) return null;
+    let best = null,
+      radius = 23;
+    for (const mesh of [...objects, ...fruit]) {
+      if (!['fruit', 'mail', 'boat', 'works', 'cast', 'natume', 'irrigate', 'animal'].includes(mesh.userData.id))
+        continue;
+      const point = mesh.getWorldPosition(new THREE.Vector3());
+      const projected = point.clone().project(camera);
+      if (projected.z < 0 || projected.z > 1) continue;
+      const delta = Math.hypot(
+        ((projected.x - pointer.x) * realWidth) / 2,
+        ((projected.y - pointer.y) * realHeight) / 2,
+      );
+      if (delta >= radius || !clearLine(point, mesh.userData.id)) continue;
+      radius = delta;
+      best = mesh.userData;
+    }
+    return best;
   }
   canvas.addEventListener('pointerdown', (e) => {
     seen.add(e.pointerId);
@@ -257,9 +390,15 @@ export function createWorld(state, api) {
   canvas.addEventListener('pointerup', (e) => {
     const p = pointerStart;
     clearPointer(e);
-    if (transition || !p || performance.now() - p.t > 640 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 7)
+    if (
+      transition ||
+      flight ||
+      !p ||
+      performance.now() - p.t > 640 ||
+      Math.hypot(e.clientX - p.x, e.clientY - p.y) > 7
+    )
       return;
-    const item = hit(e.clientX, e.clientY);
+    const item = hit(e.clientX, e.clientY, e.pointerType !== 'mouse');
     if (!item) {
       api.act('', null);
       return;
@@ -268,7 +407,7 @@ export function createWorld(state, api) {
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' || e.buttons) return;
-    const obj = hit(e.clientX, e.clientY);
+    const obj = hit(e.clientX, e.clientY, false);
     canvas.style.cursor = obj ? 'pointer' : 'grab';
     api.tip(obj?.label, e.clientX, e.clientY);
   });
@@ -277,6 +416,10 @@ export function createWorld(state, api) {
   });
   function handle(id, item) {
     switch (id) {
+      case 'animal':
+        if (state.reduce) api.toast(item.label);
+        else visitors.greet(item.index);
+        return;
       case 'natume':
         (active === 'room' ? room.artist : person).greet();
         api.toast('你好，我是 Natume。欢迎来河边坐坐。');
@@ -315,16 +458,25 @@ export function createWorld(state, api) {
     controls.enableDamping = !state.reduce;
     if (active === 'room') {
       controls.update();
-      poseCamera();
+      poseCamera(dt);
       room.update(state, camera, state.reduce ? 0 : t, dt);
+      directLight(sky.direction, 0, 0);
       if (t - shadowTime > 0.42) {
         renderer.shadowMap.needsUpdate = true;
         shadowTime = t;
       }
-      draw(room.scene, camera, low, true);
+      draw(room.scene, camera, low, null, 0);
       return;
     }
     const night = sky.update(state, state.reduce ? 0 : t);
+    const vista = Math.max(0, controls.getDistance() - 17.52);
+    scene.fog.near += vista * 1.18;
+    scene.fog.far += vista;
+    conduit.update(state, sky, night, state.reduce ? 0 : t);
+    directLight(sky.direction, (1 - night) * (state.rain ? 0.42 : 1), state.rain ? 1 : 0.39);
+    land.hills.update(night);
+    land.bridge.update(night);
+    canals.update(state, state.reduce ? 0 : t, night);
     if (Math.abs(oldHour - state.hour) > 0.06) {
       oldHour = state.hour;
       changed();
@@ -332,26 +484,31 @@ export function createWorld(state, api) {
     if (t - gardenStamp > 0.8 && state.garden.beds.some((b) => b?.watered && Date.now() - b.watered < 33500))
       updateGarden();
     positionScholar();
+    visitors.update(dt, state, night);
     field.animate(dt, state.reduce, state.rain);
     weather(state, state.reduce ? 0 : t, night);
     person.update(t, dt, state.reduce);
     person.cast(active === 'fishing' ? state.fishing : null, t, state.reduce);
-    if (active === 'river') person.rod.hit.userData.label = '河边垂钓';
     land.hut.update(state, night, opening);
     tree.update(t, dt, state.reduce);
     person.rod.float.getWorldPosition(bobber);
     water.update(state, state.reduce ? 0 : t, state.reduce ? 0 : dt, night, bobber);
     controls.update();
-    poseCamera();
+    poseCamera(dt);
     sky.dome.position.copy(camera.position);
     if (t - shadowTime > (low ? 0.48 : 0.133)) {
       renderer.shadowMap.needsUpdate = true;
       shadowTime = t;
     }
     water.reflect(renderer, camera, sky, dt, low);
-    draw(scene, camera, low, false);
+    draw(scene, camera, low, sky.direction, state.rain ? 0 : (1 - night) * 1.24);
   }
   function reset() {
+    transition = null;
+    flight = null;
+    controls.enabled = true;
+    canvas.style.opacity = '';
+    opening = 0;
     controls.reset();
     frameCamera(active);
   }

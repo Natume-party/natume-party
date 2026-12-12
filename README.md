@@ -1,43 +1,34 @@
-# natume-party
+# Natume · 河边书斋
 
-natume.party 个人网站：一个《我的世界》风格的方块小世界。小河边有茅草屋和一棵枣树，四周群山环绕。
+natume.party 是一个可交互的三维个人网站。书斋、菜园、河岸与上游渡槽由 Three.js 实时绘制。前端直接读取 `public/` 中的静态资源，留言簿通过 Cloudflare Worker 访问 D1。推送到 `main` 会触发自动部署。
 
-纯静态页面，部署在 Cloudflare Workers（静态资源）。推送到 `main` 后 Cloudflare 会自动部署，没有构建步骤。
+## 浏览与操作
 
-## 能玩什么
+- 拖动旋转，滚轮缩放。在河边与全院视角下，按住右键拖动可平移，手机可用双指平移或缩放。“探索与设置”中有“复位视角”和“减少动态效果”。
+- “全院”可查看从河岸到月门的整座院子。点书斋正门或后窗入内，点书架读日记，点书案看作品，点画轴切换四时。按 Esc 逐层返回。
+- 点小狗、三花猫、两只鸡或河里的鸭子可以看它们的动作。点枣树摇枣，落地后点选拾取。点信箱打开留言簿，连续点两次纸船读最新日记。
+- 点“菜园”或水渠阀门，选一畦空地播种、浇水，30 秒后收菜。点鱼竿进入垂钓，鱼漂下沉时提竿。菜园、拾枣和垂钓进度保存在当前浏览器中。
+- 默认显示秋日 08:30。可调整季节、晴雨、时间或启用当地时间。冬季雨变雪，河面结冰。环境音默认关闭。“静赏与拍照”可以保存不带界面的 PNG。
 
-- 拖动旋转、滚轮或双指缩放视角（手机和电脑都能用）
-- 四季切换：春天开枣花，夏天青枣，秋天红枣和满山红叶，冬天积雪、河面结冰
-- 天气：晴 / 雨（冬天变成雪）
-- 昼夜：默认跟随现实时间，也可以拖时间条；夜里屋里亮灯、有星星和萤火虫
-- 点枣树会摇一摇、掉枣子，点地上的枣子能捡起来计数（存在浏览器本地）
-- 点屋门进屋：关于我 / 作品 / 日记；点信箱看联系方式，点路牌看作品，点河上的纸船看最新日记
-- 每个页面都有自己的链接，可以直接分享，比如 `https://natume.party/#/diary/2026-10-07-river-hut`
-- 右上角打开环境声音：流水、雨声、虫鸣、鸟叫，全部实时合成，默认静音
+## 内容与链接
 
-## 改内容、写日记
+`public/content/about.md` 和 `works.md` 分别对应个人介绍和作品。日记放在 `public/content/diary/` 下，新文章使用 `YYYY-MM-DD-标题.md` 文件名，在同目录的 `index.json` 开头添加含 `slug`、`title`、`date` 的条目。`slug` 为去掉扩展名的文件名。纸船打开索引的第一篇日记。
 
-内容都在 `public/content/`，用 Markdown 写，改完推送到 `main` 就会上线：
+- 页面支持 `#/about`、`#/works`、`#/diary`、`#/diary/文章的slug` 和 `#/guestbook`。
+- 参数 `view` 可选 `river`、`courtyard`、`aqueduct`、`room`、`garden` 或 `fishing`。例如 `/?view=courtyard&season=autumn&hour=8.5`。
+- `season` 可选 `spring`、`summer`、`autumn` 或 `winter`。`weather=rain` 启用降水。`hour` 接受小数小时或 `local`。
+- 画质默认自动调整。`quality=low` 和 `quality=high` 可指定画质，`ui=0` 隐藏界面。
 
-- `about.md`：关于我（含联系方式）
-- `works.md`：作品
-- `diary/`：日记。新增一篇：放一个 `YYYY-MM-DD-标题.md` 文件，再在 `diary/index.json` 里加一行 `{ "slug": "文件名去掉 .md", "title": "标题", "date": "YYYY-MM-DD" }`。最新的一篇会出现在纸船上。
+## 本地核验
 
-支持的 Markdown：标题、段落、列表、引用、分隔线、代码、粗体/斜体、链接、图片。
+使用 Node.js 24 和 Wrangler 4，在仓库根目录执行以下命令。留言测试使用独立的本地 D1，访客的新留言默认等待审核。
 
-## 网址参数（调试用）
+```sh
+node --test tests/model-geometry.mjs
+wrangler d1 migrations apply GUESTBOOK_DB --local
+wrangler dev --local --ip 127.0.0.1
+```
 
-`?season=spring|summer|autumn|winter&weather=sunny|rain&hour=0-24&rotate=0&quality=low&ui=0`
-
-画质会自动调整：帧率持续低于 30 时先关阴影，再降分辨率。`quality=low` 直接用最低画质；`ui=0` 隐藏界面（生成分享图用）。
-
-## 文件
-
-- `public/index.html`、`public/style.css`：页面和界面
-- `public/js/world.js`：地形生成、房屋与树、方块网格（面剔除 + 环境光遮蔽）、季节配色
-- `public/js/main.js`：场景、光照与昼夜、天气、交互、动画循环
-- `public/js/audio.js`：WebAudio 环境声音
-- `public/js/hut.js`：小屋内容、Markdown 渲染、`#/` 路由
-- `public/og.jpg`、`public/apple-touch-icon.png`：分享预览图和手机桌面图标
-- `public/vendor/`：three.js 0.186.1（MIT，见 `three-LICENSE.txt`），已压缩
-- `wrangler.jsonc`：Cloudflare 部署配置
+1. 打开本地预览，分别检查桌面和手机尺寸。水平转至屋后应保留俯仰角，点“全院”应看见院墙、月门与河岸。回到河边后视角应恢复。
+2. 逐只点选动物，检查鸭群在冬季停留、回春游动。通过“作品”进入渡槽，返回后进书斋打开日记，再点信箱查看留言簿。
+3. 在测试存档中播种、浇水，刷新后确认进度仍在，成熟后收菜并核对菜篮。抛竿后在提示时提竿，检查计数。保存一张静赏画面，确认图片中没有操作控件。

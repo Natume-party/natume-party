@@ -54,6 +54,88 @@ for (let i = 0; i < cube.attributes.normal.count; i++) {
 cube.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
 white.vertexColors = true;
 
+const surfaceLight = { sun: { value: new THREE.Vector3() }, day: { value: 1 }, wet: { value: 0 } };
+export function directLight(dir, day, wet) {
+  surfaceLight.sun.value.copy(dir);
+  surfaceLight.day.value = day;
+  surfaceLight.wet.value = wet;
+}
+white.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, surfaceLight);
+  const vary = 'varying vec3 pWorld,pLocal,face,extent; varying vec3 axisX,axisY,axisZ;\n';
+  shader.vertexShader =
+    vary +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+    #include <begin_vertex>
+    mat4 basis=modelMatrix*instanceMatrix;
+    pWorld=(basis*vec4(position,1.)).xyz;
+    pLocal=position;
+    face=normal;
+    extent=vec3(length(basis[0].xyz),length(basis[1].xyz),length(basis[2].xyz));
+    axisX=basis[0].xyz/extent.x;
+    axisY=basis[1].xyz/extent.y;
+    axisZ=basis[2].xyz/extent.z;
+  `,
+    );
+  shader.fragmentShader =
+    vary +
+    `
+    uniform float day,wet;
+    uniform vec3 sun;
+    float temper(vec2 q){
+      vec3 v=fract(q.xyx*vec3(.103,.312,.693));
+      v+=dot(v,v.yzx+18.13);
+      return fract((v.x+v.y)*v.z);
+    }
+    float fleck(vec2 q){
+      vec2 i=floor(q),f=fract(q);
+      f=f*f*(3.-2.*f);
+      return mix(mix(temper(i),temper(i+vec2(1,0)),f.x),mix(temper(i+vec2(0,1)),temper(i+1.),f.x),f.y);
+    }
+  ` +
+    shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+    vec3 border=(.5-abs(pLocal))*extent+abs(face);
+    vec3 grad=clamp(fwidth(pLocal)*extent,.0001,.1);
+    float radius=clamp(min(extent.x,min(extent.y,extent.z))*.14,.003,.014);
+    vec3 roundoff=(1.-smoothstep(vec3(.0),grad+radius,border))*radius/(radius+grad*.65);
+    mat3 axes=mat3(axisX,axisY,axisZ);
+    vec3 facet=normalize(axes*(face+sign(pLocal)*roundoff*.926));
+    vec3 eye=normalize(cameraPosition-pWorld);
+    vec3 halfAngle=normalize(eye+sun);
+    float flash=max(dot(facet,halfAngle),0.);
+    float incident=max(dot(sun,facet),0.);
+    float edge=length(roundoff);
+    float lightness=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+    float mineral=1.-smoothstep(.017,.116,abs(diffuseColor.g-diffuseColor.r)+abs(diffuseColor.g-diffuseColor.b));
+    vec2 uvWorld=vec2(pWorld.x+pWorld.z*.878,pWorld.y+pWorld.z*.261);
+    float mottle=fleck(uvWorld*vec2(24.,37.));
+    float wood=fleck(uvWorld*vec2(6.28,121.));
+    float rough=mix(wood,mottle,mineral);
+    float stain=.26*(rough-.5)+.121*(fleck(uvWorld*6.)-.5);
+    vec3 yellow=vec3(1.,.795,.459);
+    float trim=incident*edge*day;
+    float gleam=pow(flash,26.)*(.068+wet*.294)*(.39+rough)*(.29+mineral)*day;
+    outgoingLight*=1.+stain-edge*.148;
+    float glancing=pow(1.-clamp(dot(facet,eye),0.,1.),3.);
+    float rim=glancing*smoothstep(.13,.82,incident)*day;
+    outgoingLight+=yellow*(trim*.317+.104*rim+gleam)*(1.-lightness*.24);
+    float bounced=clamp(facet.x*.56+facet.y*.731+facet.z*.417,.0,1.);
+    outgoingLight+=diffuseColor.rgb*bounced*(.265+.126*facet.y)*day;
+    #include <opaque_fragment>
+  `,
+    );
+};
+
+export function blockSurface() {
+  const result = white.clone();
+  result.onBeforeCompile = white.onBeforeCompile;
+  return result;
+}
+
 export class Blocks {
   matrices = [];
   colors = [];

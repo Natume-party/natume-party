@@ -18,7 +18,7 @@
     <meta property="og:image" content="https://natume.party/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="河边书斋、枣树、小菜园和石拱桥" />
+    <meta property="og:image:alt" content="云雾中的渡槽下，三花猫守在菜园边，鸭群游过河边书斋。" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Natume · 河边书斋" />
     <meta name="twitter:image" content="https://natume.party/og.jpg" />
@@ -47,6 +47,10 @@
         <a href="#/about">关于</a><a href="#/works">作品</a><a href="#/diary">日记</a><a href="#/guestbook">留言</a>
       </nav>
       <div class="actions">
+        <button id="overview" class="tool scene" aria-label="全院" title="从上方查看全院">
+          <svg viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5" /></svg
+          ><span>全院</span>
+        </button>
         <button id="sound" class="tool scene" aria-label="环境声音" title="环境声音" aria-pressed="false">
           <svg><use href="#i-mute" /></svg>
         </button>
@@ -60,6 +64,11 @@
       </button>
       <button class="primary" id="journey">走进书斋</button>
       <div class="actions">
+        <button class="tool" id="lookout" title="远眺云中渡槽" aria-label="渡槽">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 8h20M2 11h20M4 6v2m16-2v2M3 18v-7m9 0v7m9-7v7m-18 0c1-8 8-8 9 0m0 0c1-8 8-8 9 0" /></svg
+          ><span>渡槽</span>
+        </button>
         <button class="tool" id="garden-entry" title="小菜园" aria-label="菜园">
           <svg><use href="#i-sprout" /></svg><span>菜园</span>
         </button>
@@ -116,7 +125,7 @@
       <div class="row">
         <button id="reset">复位视角</button><button id="motion" aria-pressed="false">减少动态效果</button>
       </div>
-      <p>拖动转动视角，滚轮或双指缩放。按 Esc 返回。</p>
+      <p>拖动旋转，滚轮缩放。在河边和全院视角可按住右键平移，手机双指平移或缩放。按 Esc 返回。</p>
       <div class="row records">
         <span>拾枣 <b id="count">0</b> 颗</span><span>钓鱼 <b id="fish-count">0</b> 尾</span>
       </div>

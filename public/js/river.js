@@ -2,8 +2,8 @@ import * as THREE from '../vendor/three.module.js';
 import { group, vec, Blocks, TAU, clamp, random, target } from './blocks.js';
 import { riverZ, shore } from './world.js';
 
-const level = 0.073;
-const swatches = { spring: 0x4c9b95, summer: 0x388b83, autumn: 0x27767c, winter: 0xc5dce1 };
+import { WATER as level } from './layout.js';
+const swatches = { spring: 0x4c9b95, summer: 0x388b83, autumn: 0x365e63, winter: 0xc5dce1 };
 const vertexShader = `
   uniform mat4 projection;
   varying vec4 reflection;
@@ -16,6 +16,7 @@ const vertexShader = `
 const fragmentShader = `
   uniform sampler2D mirror;
   uniform vec3 tint;
+  uniform vec3 sunDirection,haze;
   uniform vec2 floatPos;
   uniform float hole;
   uniform float light,storm,ice,time;
@@ -38,17 +39,22 @@ const fragmentShader = `
     float v=noise(p-vec2(t*.8,t*.4))*.75+noise(p*1.84+vec2(0.,t*.7))*.25;
     vec2 r=p+vec2(t*.54,0.);
     float d=noise(r*.62+2.3*v);
-    vec2 shift=vec2(d-.5,v-.5)*vec2(.014,.057)*(1.-ice*.94)*(1.+storm*.51);
+    vec2 shift=vec2(d-.5,v-.5)*vec2(.007,.022)*(1.-ice*.94)*(1.+storm*.7);
     vec3 reflectionColor=texture2D(mirror,clamp(uv+shift,.001,.999)).rgb;
     vec3 eye=normalize(cameraPosition-pos);
     float edge=pow(clamp(1.-eye.y,0.,1.),3.);
     float sparkle=smoothstep(.775,.87,d)*smoothstep(.31,.666,v);
-    float streak=pow(max(dot(normalize(vec3(.38,.29,-1.)),reflect(-eye,vec3(0,1,0))),0.),27.);
+    vec3 reflected=reflect(-eye,vec3(0.,1.,0.));
+    float streak=pow(max(dot(sunDirection,reflected),0.),51.);
+    float gloss=pow(max(dot(sunDirection,reflected),0.),15.);
+    float shaft=pow(max(dot(normalize(sunDirection.xz),normalize(reflected.xz)),0.),47.)*max(0.,1.-abs(reflected.y-sunDirection.y));
+    float flicker=smoothstep(.63,.868,noise(p*vec2(1.,1.77)+t*1.08+d*.572));
     vec3 base=tint*(.69+noise(pos.xz*1.522)*.265+v*.16);
-    vec3 col=mix(base,reflectionColor,clamp((.064+edge*.49)*(1.-ice*.67),.08,.84));
+    vec3 col=mix(base,reflectionColor,clamp((.097+edge*.614)*(1.-ice*.67),.08,.84));
     if(ice>.5 && hole>.5)col=mix(vec3(.049,.121,.133)*light,col,smoothstep(.252,.282,length(pos.xz-floatPos)));
-    col+=sparkle*light*(.18+1.36*streak)*(1.-ice)*vec3(1.,.95,.74);
-    gl_FragColor=vec4(col,.688+.247*ice);
+    col+=(sparkle*(.115+2.85*streak)+gloss*.084+flicker*(2.46*shaft+.047))*light*(1.-ice)*vec3(1.,.847,.59);
+    col=mix(col,haze,smoothstep(21.,81.,distance(cameraPosition,pos)));
+    gl_FragColor=vec4(col,.801+.14*ice);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -104,6 +110,8 @@ export function makeRiver(scene) {
   const projection = new THREE.Matrix4(),
     tint = new THREE.Color(0x5e9692);
   const uniforms = {
+    sunDirection: { value: vec(0, 1, 0) },
+    haze: { value: scene.fog?.color ?? new THREE.Color() },
     hole: { value: 0 },
     floatPos: { value: new THREE.Vector2() },
     mirror: { value: mirror.texture },
@@ -115,7 +123,7 @@ export function makeRiver(scene) {
     ice: { value: 0 },
   };
   const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(48, 32),
+    new THREE.PlaneGeometry(104, 104),
     new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -128,7 +136,10 @@ export function makeRiver(scene) {
   water.position.y = level;
   water.renderOrder = 2;
   scene.add(water);
-  const bottom = new THREE.Mesh(new THREE.PlaneGeometry(48, 32), new THREE.MeshBasicMaterial({ color: 0x457268 }));
+  const bottom = new THREE.Mesh(
+    new THREE.PlaneGeometry(104, 104),
+    new THREE.MeshBasicMaterial({ color: 0x457268 }),
+  );
   bottom.rotation.x = -Math.PI / 2;
   bottom.position.y = -0.63;
   scene.add(bottom);
@@ -229,6 +240,7 @@ export function makeRiver(scene) {
     });
   }
   function reflect(renderer, camera, sky, dt, low) {
+    uniforms.sunDirection.value.copy(sky.direction);
     elapsed += dt;
     const moving = !camera.matrixWorld.equals(lastCamera);
     if (!interrupted && elapsed < (moving ? (low ? 0.104 : 0.033) : low ? 1 : 0.22)) return;

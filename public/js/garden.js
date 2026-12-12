@@ -1,5 +1,5 @@
 import { Blocks, group, pick, random, tint, target, shade, TAU, vec } from './blocks.js';
-import { GROUND, FIELD } from './world.js';
+import { GROUND, FIELD } from './layout.js';
 
 export const CROPS = ['小白菜', '胡萝卜', '番茄'];
 export const GROW_MS = 30000;
@@ -109,23 +109,57 @@ function cropBlocks(kind, rng) {
 export function garden(scene) {
   const rng = random(396);
   const root = group(scene, FIELD.x, GROUND, FIELD.z);
+  root.scale.set(FIELD.scale, 1, FIELD.scale);
+  const front = 0.244;
+  const rear = FIELD.terrace;
   const b = new Blocks(),
     snow = new Blocks(),
-    straw = group(root, 1.072, 0, -0.901);
+    straw = group(root, 0.766, rear, -1.033);
+  straw.scale.set(1.21 / FIELD.scale, 1.16, 1.21 / FIELD.scale);
   const fence = 0x9a714a;
   b.add(0, 0.005, 0, 2.899, 0.044, 2.23, 0xb9a585);
+  b.add(0, rear * 0.5, -0.58, 2.795, rear + 0.045, 1.06, 0x978260);
+  for (let k = 0; k < 21; k++) {
+    b.add((k - 10) * 0.132, rear * 0.5, -0.061, 0.129, rear, 0.072, tint(0x9b9181, 0.769 + rng() * 0.363));
+  }
+  for (const side of [-1, 1]) {
+    for (let z = -0.826; z < 0.92; z += 0.222) {
+      const h = z < 0 ? rear : 0;
+      b.add(side * 0.418, h + 0.041, z, 0.086, 0.029, 0.181, tint(0xc4ae8e, 0.783 + rng() * 0.31));
+    }
+    for (let i = 0; i < 2; i++)
+      b.add(side * 0.418, rear * (i + 0.5) * 0.25, 0.064 - i * 0.085, 0.127, rear * (i + 1) * 0.4, 0.093, 0xa89d84);
+  }
   for (const s of [-1, 1]) {
     for (let i = 0; i <= 5; i++) {
-      b.add(1.394 * s, 0.31, -1.056 + i * 0.422, 0.065, 0.648, 0.072, tint(fence, rng() * 0.44 + 0.68));
+      b.add(
+        1.394 * s,
+        0.31 + (i < 3 ? rear / 2 : 0),
+        -1.056 + i * 0.422,
+        0.044,
+        0.648 + (i < 3 ? rear : 0),
+        0.045,
+        tint(fence, rng() * 0.44 + 0.68),
+      );
       if (i === 5) continue;
-      b.add(-1.155 + i * 0.567, 0.331, 1.078 * s, 0.068, 0.694, 0.079, fence);
+      if (s === 1 && i === 2) continue;
+      b.add(
+        -1.155 + i * 0.567,
+        s < 0 ? 0.331 + rear : front,
+        1.078 * s,
+        0.046,
+        s < 0 ? 0.694 : front * 2,
+        0.047,
+        fence,
+      );
     }
     for (const y of [0.184, 0.409]) {
-      b.add(1.419 * s, y, 0, 0.038, 0.063, 2.248, fence);
-      b.add(s * 0.95, y, 1.091, 1.031, 0.068, 0.049, fence);
+      b.add(1.407 * s, y + rear, -0.552, 0.033, 0.073, 1.136, fence);
+      b.add(1.407 * s, y, 0.556, 0.033, 0.073, 1.119, fence);
+      b.add(s * 0.958, y * 0.718, 1.091, 1.031, 0.054, 0.031, fence);
     }
   }
-  for (const y of [0.184, 0.409]) b.add(0, y, -1.09, 2.843, 0.067, 0.05, fence);
+  for (const y of [0.184, 0.409]) b.add(0, y + rear, -1.09, 2.843, 0.067, 0.038, fence);
   const doll = new Blocks();
   doll.add(0, 0.681, 0, 0.068, 1.382, 0.057, 0x74512f);
   doll.add(0, 0.94, 0, 0.812, 0.034, 0.053, 0x5f4834);
@@ -140,8 +174,12 @@ export function garden(scene) {
     doll.add(0, 1.273 + 0.048 * k, 0, 0.443 - 0.088 * k, 0.057, 0.446 - 0.087 * k, 0xc99d59);
   doll.add(0, 1.033, 0, 0.279, 0.068, 0.221, 0xac4934);
   doll.build(straw);
-  const rotor = group(root, -1.292, 1.072, -1.071);
-  b.add(-1.292, 0.556, -1.142, 0.041, 1.077, 0.041, 0x755338);
+  const rotorArm = group(root, -1.292, 1.072 + rear, -1.071);
+  rotorArm.scale.set(1 / FIELD.scale, 1, 1 / FIELD.scale);
+  const rotor = group(rotorArm, 0, 0, 0);
+  rotor.scale.setScalar(1.331);
+  b.add(-1.292, 0.556 + rear / 2, -1.142, 0.024, 1.077 + rear, 0.024, 0x755338);
+  b.add(-1.292, 1.072 + rear, -1.106, 0.031, 0.049, 0.096, 0x67533a);
   const paper = new Blocks();
   for (let i = 0; i < 4; i++) {
     const a = (i * TAU) / 4;
@@ -198,10 +236,11 @@ export function garden(scene) {
   const beds = Array.from({ length: 6 }, (_, i) => {
     const x = ((i % 3) - 1) * 0.836,
       z = (i < 3 ? -1 : 1) * 0.483;
-    const plant = group(root, x, 0.158, z);
+    const level = i < 3 ? rear : 0;
+    const plant = group(root, x, level + 0.158, z);
     const frames = [];
-    for (const dx of [-0.168, 0.168])
-      for (const dz of [-0.172, 0.172]) {
+    for (const dx of [-0.236, 0, 0.236])
+      for (const dz of [-0.252, 0, 0.252]) {
         const sprout = group(plant, dx + (rng() - 0.5) * 0.032, 0, dz + (rng() - 0.5) * 0.042);
         sprout.rotation.y = rng() * TAU;
         frames.push(crops.map((c) => c.build(sprout)));
@@ -232,17 +271,18 @@ export function garden(scene) {
         }
       }
     const soil = mud.build(root);
+    soil.position.y = level;
     soil.material = soil.material.clone();
-    const hit = target(root, 'bed:' + i, '', x, 0.252, z, 0.801, 0.564, 0.841);
+    const hit = target(root, 'bed:' + i, '', x, level + 0.332, z, 0.794, 0.649, 0.861);
     const snowcap = new Blocks();
-    snowcap.add(x, 0.155, z, 0.75, 0.03, 0.787, 0xecf1f4);
-    snow.add(x, 0.053, z + 0.418, 0.801, 0.047, 0.056, 0xf1f4fb);
-    return { hit, plant, frames, soil, cap: snowcap.build(root, undefined, false) };
+    snowcap.add(x, level + 0.155, z, 0.75, 0.03, 0.787, 0xecf1f4);
+    snow.add(x, level + 0.053, z + 0.418, 0.801, 0.047, 0.056, 0xf1f4fb);
+    return { hit, level, plant, frames, soil, cap: snowcap.build(root, undefined, false) };
   });
   b.build(root);
   shade(root, 0, 0, 0, 3.873, 2.88, 0.19);
   const frost = snow.build(root, undefined, false);
-  const hit = target(root, 'garden', '照看小菜园', 0, 0.47, 0, 2.97, 1.084, 2.3);
+  const hit = target(root, 'garden', '照看小菜园', 0, 0.577, 0, 2.91, 1.273, 2.254);
   function update(data, now, winter) {
     frost.visible = winter;
     beds.forEach(({ plant, frames, hit, cap, soil }, i) => {
@@ -263,7 +303,8 @@ export function garden(scene) {
           : phase === 'growing'
             ? 0.42 + Math.max(0, (now - bed.watered) / GROW_MS) * 0.56
             : 0.354;
-      for (const sprout of plant.children) sprout.scale.setScalar(growth);
+      for (const sprout of plant.children)
+        sprout.scale.set((growth * 1.18) / FIELD.scale, growth * 1.18, (growth * 1.18) / FIELD.scale);
     });
   }
   const outline = new Blocks();
@@ -276,12 +317,12 @@ export function garden(scene) {
   indicator.visible = false;
   function select(i) {
     const { x, z } = beds[i].hit.position;
-    indicator.position.set(x, 0.183, z);
+    indicator.position.set(x, beds[i].level + 0.183, z);
   }
   const down = vec(0, -1, 0);
   function water(i) {
     const { x, z } = beds[i].hit.position;
-    shower.position.set(x, 0.153, z);
+    shower.position.set(x, beds[i].level + 0.153, z);
     poured = 1.18;
   }
   function animate(dt, reduce, rain) {
@@ -304,5 +345,5 @@ export function garden(scene) {
     }
     shower.instanceMatrix.needsUpdate = true;
   }
-  return { hit, targets: beds.map((b) => b.hit), beds, indicator, select, update, rotor, water, animate };
+  return { root, hit, targets: beds.map((b) => b.hit), beds, indicator, select, update, rotor, water, animate };
 }
