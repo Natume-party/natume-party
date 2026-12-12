@@ -3,7 +3,7 @@ export class Ambience {
   constructor() {
     this.ctx = null;
     this.on = false;
-    this.state = { rain: false, winter: false, night: false, birds: false, crickets: false };
+    this.state = { rain: false, winter: false, night: false, birds: false, crickets: false, indoors: false };
   }
 
   init() {
@@ -74,8 +74,8 @@ export class Ambience {
 
   apply() {
     const s = this.state, t = this.ctx.currentTime;
-    this.water.gain.setTargetAtTime(s.winter ? 0.04 : 0.22, t, 0.8);
-    this.rain.gain.setTargetAtTime(s.rain && !s.winter ? 0.42 : 0, t, 0.8);
+    this.water.gain.setTargetAtTime((s.winter ? 0.04 : 0.22) * (s.indoors ? 0.28 : 1), t, 0.8);
+    this.rain.gain.setTargetAtTime(s.rain && !s.winter ? (s.indoors ? 0.27 : 0.42) : 0, t, 0.8);
     this.wind.gain.setTargetAtTime(s.winter ? (s.rain ? 0.32 : 0.16) : (s.rain ? 0.1 : 0.02), t, 0.8);
   }
 

@@ -1,18 +1,17 @@
 # 我的作品
 
-这里收藏一些我愿意公开的小作品。先从眼前这个小世界开始。
+## 河边书斋
 
-## 🌿 natume.party · 河边小屋
+一座可以走进屋里、在岸边停留的三维小院。景色随季节、天气和时间变化。
 
-你现在所在的地方：一条小河、一座茅草屋、一棵会掉枣子的树。
+- [走进书斋](/?view=room)　点书架读日记，点画轴看四时山水。
+- [照看小菜园](/?view=garden)　种下小白菜、胡萝卜或番茄，浇水后等半分钟就能收菜。
+- [河边垂钓](/?view=fishing)　等鱼漂下沉再提竿，钓起的鱼会放回河里。
 
-- **四季变化**：春日开花、夏天青枣、秋日红叶、冬天积雪。
-- **天气与时间**：晴雨、昼夜，以及会亮灯的小屋。
-- **互动探索**：摇枣树、拾枣子、点开屋门、看河上的纸船。
-- **实现方式**：Three.js + 原生 JavaScript，Cloudflare Workers 静态部署。
+## 四时山水
 
-[查看这个网站的公开源码](https://github.com/Natume-party/natume-party)
+[窗前听雨](/?season=spring&weather=rain&hour=9&view=room)　[夏夜流萤](/?season=summer&hour=20.5)　[秋晨拾枣](/?season=autumn&hour=8.5)　[冬雪点灯](/?season=winter&weather=rain&hour=17.85)
 
----
+## 制作记录
 
-以后有想分享的作品，也会慢慢放在这里。
+[第一篇日记](#/diary/2026-10-07-river-hut)　[网站源码](https://github.com/Natume-party/natume-party)
