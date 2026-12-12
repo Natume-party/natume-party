@@ -1,4 +1,6 @@
 import { Blocks, group, pick, random, tint, target, shade, TAU, vec } from './blocks.js';
+import { Flora } from './flora.js';
+import { cropModels } from './crops.js';
 import { GROUND, FIELD } from './layout.js';
 
 export const CROPS = ['小白菜', '胡萝卜', '番茄'];
@@ -52,58 +54,6 @@ export function tend(data, i, action, now) {
     return CROPS[bed.crop] + '已放进菜篮。';
   }
   return '';
-}
-
-function cropBlocks(kind, rng) {
-  const b = new Blocks();
-  const x = 0,
-    z = 0;
-  if (kind === 2) {
-    b.add(x, 0.268, z, 0.025, 0.514, 0.025, 0x49723a);
-    for (let i = 0; i < 6; i++) {
-      const angle = i * 2.43;
-      b.add(
-        x + 0.069 * Math.cos(angle),
-        0.177 + i * 0.058,
-        z + Math.sin(angle) * 0.068,
-        0.127,
-        0.044,
-        0.076,
-        pick(rng, [0x549137, 0x659736, 0x437535]),
-        0.23,
-        -angle,
-        0.43,
-      );
-      if (i % 2 === 0) {
-        const px = x + 0.064 * Math.cos(angle),
-          py = 0.135 + i * 0.061,
-          pz = z + Math.sin(angle) * 0.064;
-        b.add(px, py, pz, 0.096, 0.097, 0.094, 0xd84427);
-        b.add(px, py + 0.058, pz, 0.044, 0.023, 0.062, 0x4a7d29);
-      }
-    }
-    return b;
-  }
-  if (kind === 1) b.add(x, 0.015, z, 0.12, 0.132, 0.126, 0xee7f27, 0.07);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * TAU) / 8,
-      r = kind === 1 ? 0.03 : 0.082;
-    const h = kind === 1 ? 0.23 + rng() * 0.209 : 0.16 + rng() * 0.123;
-    b.add(
-      x + Math.cos(a) * r,
-      h / 2 + 0.011,
-      z + Math.sin(a) * r,
-      kind === 1 ? 0.051 : 0.094,
-      h,
-      kind === 1 ? 0.049 : 0.096,
-      kind === 1 ? pick(rng, [0x538930, 0x819e35, 0x6eaa44]) : pick(rng, [0x80b338, 0x69a347, 0x9ecb4f]),
-      0,
-      -a,
-      -0.558,
-    );
-  }
-  if (!kind) b.add(x, 0.151, z, 0.126, 0.18, 0.126, 0xd2dc7b);
-  return b;
 }
 
 export function garden(scene) {
@@ -214,36 +164,38 @@ export function garden(scene) {
     const radius = 0.011 + 0.045 * rng();
     b.add(x, 0.031, z, radius, 0.015, radius * 0.76, pick(rng, [0xa68f74, 0x8b765a, 0xcab396]), 0, rng() * TAU);
   }
+  const verge = new Flora();
   for (let i = 0; i < 34; i++) {
     const x = rng() * 3.66 - 1.83,
       z = (rng() > 0.5 ? -1 : 1) * (1.16 + 0.164 * rng());
     if (Math.abs(x) < 0.49 || Math.abs(x) > 1.622) continue;
-    for (const side of [-1, 1])
-      b.add(
-        x + side * 0.026,
-        0.069,
+    for (let j = 0; j < 5; j++) {
+      verge.leaf(
+        x,
+        -0.009,
         z,
-        0.038,
-        0.15 + rng() * 0.1,
-        0.043,
+        j * 2.4 + rng(),
+        0.032 + rng() * 0.046,
+        0.036 + rng() * 0.146,
+        0.023,
+        0.041,
         pick(rng, [0x64843c, 0x718a41, 0x79a94e]),
-        rng() - 0.4,
-        rng() * 0.326,
-        side * 0.578,
       );
+    }
   }
-  const crops = CROPS.map((_, id) => cropBlocks(id, rng));
+  const grass = verge.build(root, false);
+  const crops = cropModels();
   const beds = Array.from({ length: 6 }, (_, i) => {
     const x = ((i % 3) - 1) * 0.836,
       z = (i < 3 ? -1 : 1) * 0.483;
     const level = i < 3 ? rear : 0;
     const plant = group(root, x, level + 0.158, z);
-    const frames = [];
     for (const dx of [-0.236, 0, 0.236])
       for (const dz of [-0.252, 0, 0.252]) {
-        const sprout = group(plant, dx + (rng() - 0.5) * 0.032, 0, dz + (rng() - 0.5) * 0.042);
+        const sprout = crops[0].young.clone();
+        sprout.position.set(dx + (rng() - 0.5) * 0.032, 0, dz + (rng() - 0.5) * 0.042);
         sprout.rotation.y = rng() * TAU;
-        frames.push(crops.map((c) => c.build(sprout)));
+        plant.add(sprout);
       }
     const mud = new Blocks();
     mud.add(x, 0.066, z, 0.734, 0.093, 0.77, 0x664734);
@@ -277,7 +229,7 @@ export function garden(scene) {
     const snowcap = new Blocks();
     snowcap.add(x, level + 0.155, z, 0.75, 0.03, 0.787, 0xecf1f4);
     snow.add(x, level + 0.053, z + 0.418, 0.801, 0.047, 0.056, 0xf1f4fb);
-    return { hit, level, plant, frames, soil, cap: snowcap.build(root, undefined, false) };
+    return { hit, level, plant, soil, cap: snowcap.build(root, undefined, false) };
   });
   b.build(root);
   shade(root, 0, 0, 0, 3.873, 2.88, 0.19);
@@ -285,7 +237,8 @@ export function garden(scene) {
   const hit = target(root, 'garden', '照看小菜园', 0, 0.577, 0, 2.91, 1.273, 2.254);
   function update(data, now, winter) {
     frost.visible = winter;
-    beds.forEach(({ plant, frames, hit, cap, soil }, i) => {
+    grass.visible = !winter;
+    beds.forEach(({ plant, hit, cap, soil }, i) => {
       const bed = data.beds[i],
         phase = stage(bed, now);
       cap.visible = winter && phase === 'soil';
@@ -293,18 +246,17 @@ export function garden(scene) {
       plant.visible = !!bed;
       hit.userData.label = '第 ' + (i + 1) + ' 畦 · ' + (bed ? CROPS[bed.crop] : '播种');
       if (!bed) return;
-      for (const plants of frames)
-        plants.forEach((f, j) => {
-          f.visible = j === bed.crop;
-        });
+      const model = phase === 'ripe' ? crops[bed.crop].full : crops[bed.crop].young;
       const growth =
         phase === 'ripe'
           ? 1
           : phase === 'growing'
             ? 0.42 + Math.max(0, (now - bed.watered) / GROW_MS) * 0.56
             : 0.354;
-      for (const sprout of plant.children)
+      for (const sprout of plant.children) {
+        sprout.geometry = model.geometry;
         sprout.scale.set((growth * 1.18) / FIELD.scale, growth * 1.18, (growth * 1.18) / FIELD.scale);
+      }
     });
   }
   const outline = new Blocks();

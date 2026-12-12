@@ -5,13 +5,13 @@ import { pave, onPath } from './walks.js';
 import { pavilion } from './pavilion.js';
 import { pond } from './pond.js';
 import { plantings } from './plantings.js';
+import { Flora, meadowSurface, setBreeze } from './flora.js';
+import { tuft, rosette, spike, daisy, ivory } from './wildflowers.js';
 import { fbm, shore } from './valley.js';
 
 const granite = [0xb4afa1, 0xada998, 0xbfb9ad, 0xa7a79c, 0xc6c1af];
 const tile = [0x5d6668, 0x46515b, 0x4f5f69, 0x536270];
 const grass = { spring: 0xb2cd82, summer: 0x91b36b, autumn: 0xa7b874, winter: 0xf1f6f8 };
-const lightLeaves = [0x6c8946, 0x566f40, 0x829247, 0x506c43, 0xa2a352];
-
 function meadow(root) {
   const n = 136;
   const g = new THREE.PlaneGeometry(28.82, 40.4, n, n);
@@ -70,7 +70,8 @@ function meadow(root) {
 
 function edgeWall(root, rng, snow) {
   const b = new Blocks(),
-    hedge = new Blocks();
+    hedge = new Flora(),
+    hedgeRng = random(853);
   for (let i = 1; i < BOUNDARY.length; i++) {
     const [x, z] = BOUNDARY[i - 1],
       [u, v] = BOUNDARY[i];
@@ -116,12 +117,13 @@ function edgeWall(root, rng, snow) {
         const w = 0.16 + rng() * 0.371;
         const p = cx + dx * t + dz * (0.234 + 0.12 * rng()),
           q = cz + dz * t - dx * (0.234 + rng() * 0.12);
-        hedge.add(p, w * 0.51, q, w, w * 1.257, w, pick(rng, lightLeaves), 0.046, rng() * 0.94, 0.045);
+        if (k % 3 === 0) tuft(hedge, p, -0.009, q, w * 1.26, hedgeRng);
+        else rosette(hedge, p, -0.008, q, w * 1.03, hedgeRng);
       }
     }
   }
   b.build(root);
-  return hedge.build(root);
+  return hedge.build(root, true, meadowSurface(0));
 }
 
 function moonGate(parent, snow) {
@@ -249,7 +251,8 @@ export function courtyard(scene) {
   const rng = random(899),
     b = new Blocks(),
     snow = new Blocks(),
-    meadowPlants = new Blocks();
+    meadowPlants = new Flora(),
+    meadowRng = random(3924);
   const lawn = meadow(root);
   const hedges = edgeWall(root, rng, snow);
   moonGate(root, snow);
@@ -273,29 +276,30 @@ export function courtyard(scene) {
     if (Math.abs(x - TEA.x) < 2.04 && Math.abs(z - TEA.z) < 2.04) continue;
     if (Math.abs(x - POND.x) < 3.56 && Math.abs(z - POND.z) < 3.29) continue;
     const s = inside < 1.67 ? 0.209 + rng() * 0.439 : 0.051 + rng() * (0.074 + flowers * 0.158);
-    const y = s * 0.311;
-    for (let j = 0; j < 3; j++) {
-      const a = j * 2.095;
-      meadowPlants.add(
-        x + Math.cos(a) * s * 0.23,
-        y,
-        z + Math.sin(a) * s * 0.23,
-        s * 0.369,
-        s * 0.781,
-        s * 0.221,
-        pick(rng, lightLeaves),
-        0.487,
-        a,
-        0.277,
+    tuft(meadowPlants, x, -0.004, z, s, meadowRng);
+    if (inside > 1.67 && s > 0.12) {
+      for (let j = 0; j < 3; j++) {
+        const a = j * 2.4 + flowers * 4;
+        const u = x + s * Math.cos(a),
+          v = z + s * Math.sin(a);
+        if (!onPath(u, v, 0.13)) tuft(meadowPlants, u, -0.006, v, s * (0.327 + 0.455 * meadowRng()), meadowRng);
+      }
+    }
+    if (inside < 1.67 && rng() < 0.36) spike(meadowPlants, x, -0.004, z, s * 1.19, flowers < 0.46, meadowRng);
+    else if (flowers > 0.563 && rng() < 0.46)
+      daisy(
+        meadowPlants,
+        x,
+        -0.004,
+        z,
+        0.118 + s * 0.9,
+        0.043 + Math.min(0.03, s * 0.11),
+        pick(meadowRng, ivory),
+        meadowRng,
       );
-    }
-    if (flowers > 0.563 && rng() < 0.46) {
-      meadowPlants.add(x, y * 2, z, 0.019, 0.174, 0.021, 0x66834c);
-      meadowPlants.add(x, y * 2 + 0.091, z, 0.087, 0.062, 0.071, pick(rng, [0xfff4cf, 0xffedcc, 0xf4b656]));
-    }
   }
   b.build(root);
-  const plant = meadowPlants.build(root);
+  const plant = meadowPlants.build(root, false, meadowSurface(0));
   const frost = snow.build(root, undefined, false);
   return {
     tea,
@@ -303,6 +307,7 @@ export function courtyard(scene) {
     water,
     root,
     update(t, night, eye) {
+      setBreeze(t);
       water.update(t, night);
       hall.update(night);
       plants.update(night, eye);

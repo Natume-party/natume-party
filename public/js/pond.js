@@ -1,5 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
-import { Blocks, blockSurface, group, random, pick, TAU, vec } from './blocks.js';
+import { Blocks, group, random, pick, TAU, vec } from './blocks.js';
+import { Flora, leafSurface } from './flora.js';
+import { cattails, lotusPatch } from './aquatic.js';
 
 const stone = [0x767f7d, 0x9d9e91, 0x87918d, 0x616f70, 0x9c9f94];
 const surfaceY = 0.059;
@@ -123,68 +125,27 @@ function rocks(parent, outline, rng) {
 }
 
 function plants(root, rng) {
-  const sedge = new Blocks(),
-    pads = new Blocks(),
-    blooms = new Blocks();
+  const sedge = new Flora(),
+    leaves = new Flora(),
+    blooms = new Flora();
   for (const [x, z] of [
     [-2.58, -1.37],
     [-1.14, -2.24],
     [1.43, -2.76],
     [2.83, 0.92],
     [-1.53, 2.275],
-  ]) {
-    for (let i = 0; i < 27; i++) {
-      const a = rng() * TAU;
-      const stem = vec(x + 0.217 * Math.cos(a), 0, z + 0.217 * Math.sin(a));
-      const tip = stem.clone().add(vec(0.2 * Math.cos(a), 0.24 + rng() * 0.642, 0.2 * Math.sin(a)));
-      sedge.beam(stem, tip, 0.039, 0.021, pick(rng, [0x66814a, 0x91a660, 0x8e9a43]));
-      if (i % 7 === 0) sedge.add(tip.x, tip.y + 0.071, tip.z, 0.056, 0.226, 0.05, 0x986546);
-    }
-  }
-  for (const [x, z, s] of [
-    [-1.748, 0.729, 1],
-    [1.401, -1.348, 1.023],
-    [2.013, -0.481, 0.71],
-    [1.044, 1.682, 0.97],
-  ]) {
-    for (let i = 0; i < 13; i++) {
-      const a = i * 2.4,
-        r = 0.215 * Math.sqrt(i) * s;
-      const px = x + r * Math.cos(a),
-        pz = z + 0.682 * r * Math.sin(a);
-      const y = surfaceY + 0.012 + rng() * 0.015;
-      const w = (0.242 + rng() * 0.218) * s;
-      const color = pick(rng, [0x408059, 0x729944, 0x6e9a5b, 0x426851]);
-      pads.add(px, y, pz, w, 0.027, w * 0.677, color, 0, a);
-      pads.add(px, y + 0.002, pz, w * 0.674, 0.027, w, color, 0, a);
-      if (i !== 0 && i !== 7) continue;
-      const height = i === 0 ? 0.219 * s : 0.093 * s;
-      blooms.add(px, y + height / 2, pz, 0.026, height, 0.026, 0x6a8946);
-      for (let j = 0; j < 8; j++) {
-        const angle = (j * TAU) / 8;
-        const radius = (j % 2 ? 0.075 : 0.11) * s;
-        const petal = i === 0 ? (j % 2 ? 0xffe8e8 : 0xf295a7) : 0xfff3e3;
-        blooms.add(
-          px + radius * Math.cos(angle),
-          y + height,
-          pz + radius * Math.sin(angle),
-          0.084 * s,
-          0.207 * s,
-          0.109 * s,
-          petal,
-          0,
-          -angle,
-          j % 2 ? -0.416 : -0.94,
-        );
-      }
-      blooms.add(px, y + height + 0.027, pz, 0.102 * s, 0.085, 0.102 * s, 0xffbf53);
-    }
-  }
-  return {
-    reeds: sedge.build(root, blockSurface()),
-    pads: pads.build(root, blockSurface()),
-    flowers: blooms.build(root),
-  };
+  ])
+    cattails(sedge, x, 0.04, z, 27, 1.23, rng);
+  for (const [x, z, size, phase] of [
+    [-1.455, 0.685, 1.04, 0.6],
+    [1.344, -1.19, 0.956, 1.7],
+    [1.94, -0.24, 0.665, -0.25],
+    [1.148, 1.45, 1.05, 1.4],
+  ])
+    lotusPatch(leaves, blooms, x, surfaceY, z, size, phase, rng);
+  const reeds = sedge.build(root, true, leafSurface()),
+    pads = leaves.build(root, true, leafSurface());
+  return { reeds, pads, flowers: blooms.build(root, true) };
 }
 
 function carp(root, i, wake) {
@@ -258,5 +219,5 @@ export function pond(parent, x, z) {
     water.glint.value = school.visible ? 0.737 * (1 - 0.89 * night) : 0;
     if (school.visible) for (const swim of swimmers) swim(t);
   }
-  return { root, school, season, update };
+  return { root, school, reeds, pads, flowers, season, update };
 }

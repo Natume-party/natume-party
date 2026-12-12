@@ -10,6 +10,7 @@ export const MAIL = { x: -4.443, z: -2.146 };
 export const SIGN = { x: -1.808, z: -3.051 };
 export const GROUND = 0.54;
 export const WATER = 0.073;
+export const BANK = { width: 0.324, step: 0.178, depth: 0.343 };
 
 export const BOUNDARY = [
   [-10.68, 0.08],

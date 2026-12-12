@@ -163,8 +163,8 @@ export class Blocks {
     colour.set(c).toArray(this.colors, this.colors.length);
   }
 
-  build(parent, material = white, cast = true) {
-    const mesh = new THREE.InstancedMesh(cube, material, this.matrices.length / 16);
+  build(parent, material = white, cast = true, geometry = cube) {
+    const mesh = new THREE.InstancedMesh(geometry, material, this.matrices.length / 16);
     mesh.instanceMatrix.array.set(this.matrices);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.colors), 3);
     mesh.castShadow = cast;

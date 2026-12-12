@@ -4,10 +4,13 @@ export { shore, riverZ, riverWidth, nearShore } from './valley.js';
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, pick, random, shade, target, tint, vec, group } from './blocks.js';
 import { banks } from './banks.js';
+import { Flora, meadowSurface } from './flora.js';
+import { bamboo, clearView } from './bamboo.js';
+import { tuft, rosette, daisy, spike, dryGrass, planter, ivory, apricot, blush } from './wildflowers.js';
 import { cottage, mailbox, stoneBridge } from './cottage.js';
 
 import { onPath } from './walks.js';
-import { GROUND, HOUSE, PIER, FIELD, BENCH, MAIL, SIGN } from './layout.js';
+import { GROUND, HOUSE, PIER, FIELD, BENCH, MAIL, SIGN, BANK } from './layout.js';
 export { GROUND, TREE, PIER, FIELD, BENCH } from './layout.js';
 
 const stones = [0xbabdb9, 0x9da19e, 0xaaa9a3, 0x969897, 0xb9b4ac, 0xb3afa5];
@@ -15,13 +18,49 @@ const pebbles = [0x999e8b, 0x738169, 0x888e7e, 0xbbbeb0, 0xa9ab99];
 const shrubs = [0x668548, 0x739744, 0x8aa056, 0x546b38, 0x9dba57];
 const turfColor = { spring: 0x97b26d, summer: 0x78965f, autumn: 0x899f69, winter: 0xf4f7fa };
 
+function creeper(f, x, edge, side, rng) {
+  const n = 3 + Math.floor(rng() * 5);
+  const color = pick(rng, shrubs);
+  const foot = vec(x, GROUND - 0.022, edge + side * 0.049);
+  let base = vec(x, GROUND + 0.017, edge + side * 0.032);
+  f.stem(foot, base, 0.025, 0.016, 0x607240);
+  for (const direction of [-1, 1]) {
+    const a = (side * Math.PI) / 2 + direction * (0.632 + rng() * 0.865);
+    f.leaf(x, base.y, base.z, a, 0.075 + 0.082 * rng(), 0.013, 0.088, 0.025, color);
+  }
+  for (let i = 0; i < n; i++) {
+    const end = vec(
+      x + 0.034 * Math.sin(i * 1.347 + x),
+      GROUND + 0.018 - i * 0.055,
+      edge - side * (0.044 + i * 0.004),
+    );
+    f.stem(base, end, 0.016, 0.011, 0x66834b);
+    const a = (i % 2 ? Math.PI : 0) - side * (i % 2 ? -1 : 1) * (0.167 + rng() * 0.667);
+    const size = 0.104 + 0.055 * rng() - 0.006 * i;
+    f.leaf(
+      end.x,
+      end.y,
+      end.z,
+      a,
+      size * 0.806,
+      -size * 0.622,
+      size * 0.78,
+      0.014,
+      tint(color, 0.731 + 0.45 * rng()),
+    );
+    base = end;
+  }
+}
+
 function bank(scene, rng) {
   const stone = new Blocks(),
     grass = new Blocks(),
-    plants = new Blocks(),
-    petals = new Blocks();
-  const zStep = 0.178,
-    breadth = 0.324;
+    plants = new Flora(),
+    blades = new Flora(),
+    stubble = new Flora(),
+    frost = random(7601),
+    detail = random(765);
+  const { step: zStep, width: breadth, depth } = BANK;
   const a = -132,
     b = 132;
   for (let ix = a; ix <= b; ix++) {
@@ -48,7 +87,6 @@ function bank(scene, rng) {
         const surfY = GROUND + (rng() - 0.5) * 0.012;
         const isRock = yard && (i < 2 || (x < 0.4 && rng() > 0.39));
         const block = isRock || i === 0 ? stone : grass;
-        const depth = 0.343;
         block.add(
           x,
           surfY - 0.085,
@@ -71,30 +109,17 @@ function bank(scene, rng) {
             );
           }
           if (Math.abs(x - PIER.x) < 0.64 && side === -1) continue;
-          if (rng() < 0.45) {
-            for (let j = 0; j < 3; j++) {
-              const p = x + (rng() - 0.5) * 0.24;
-              for (let l = 0; l < rng() * 6 + 1; l++)
-                plants.add(p, GROUND - 0.084 * l, edge - side * 0.072, 0.101, 0.097, 0.093, pick(rng, shrubs));
-            }
+          if (detail() < 0.46) {
+            const n = Math.abs(x) < 14 ? 2 : 1;
+            for (let k = 0; k < n; k++)
+              creeper(blades, x + (k - 0.5) * 0.15 + 0.049 * detail(), edge, side, detail);
           }
         }
-        if ((isRock && rng() < 0.87) || (side === -1 && Math.abs(x - PIER.x) < 0.84)) continue;
-        for (let j = 0; j < 4; j++) {
-          const height = 0.035 + rng() * (isRock ? 0.097 : 0.225);
-          plants.add(
-            x + rng() * 0.16,
-            surfY + 0.35 * height,
-            edge + side * (i + 0.6) * depth,
-            0.035,
-            height,
-            0.035,
-            pick(rng, shrubs),
-            rng() * 0.4,
-            0,
-            rng() - 0.5,
-          );
-        }
+        if (isRock || (side === -1 && Math.abs(x - PIER.x) < 0.84)) continue;
+        if (Math.abs(x) > 21 && detail() < 0.52) continue;
+        const pz = edge + side * (i + 0.56) * depth;
+        if (yard && onPath(x, pz, 0.17)) continue;
+        tuft(blades, x + detail() * 0.103, surfY, pz, 0.087 + detail() * 0.167, detail);
       }
     }
   }
@@ -102,7 +127,7 @@ function bank(scene, rng) {
     const x = rng() * 26 - 13,
       z = -12 + rng() * 16;
     if (
-      z > shore(x) - 0.93 ||
+      z > shore(x) - (x < 0.4 ? 1.54 : 0.96) ||
       (Math.abs(x - FIELD.x) < 1.59 * FIELD.scale && Math.abs(z - FIELD.z) < 1.19 * FIELD.scale) ||
       (x > HOUSE.x - 4.48 && x < HOUSE.x + 2.63 && z < HOUSE.z + 0.7 && z > HOUSE.z - 4.54)
     )
@@ -112,169 +137,73 @@ function bank(scene, rng) {
       (x > 1.725 && x < 4.585 && z > -7.34 && z < -4.119) ||
       (x > -8.384 && x < -6.023 && z > -7.682 && z < -3.164);
     if (onPath(x, z, 0.19) || run) continue;
-    const s = 0.36 + rng() * 0.65;
-    for (let j = 0; j < 3; j++) {
-      const h = (0.125 + rng() * 0.224) * s;
-      plants.add(
-        x + rng() * 0.142,
-        GROUND + 0.41 * h,
-        z + rng() * 0.15,
-        0.053,
-        h,
-        0.042,
-        pick(rng, shrubs),
-        rng() * 0.67,
-        0,
-        rng() - 0.5,
-      );
-    }
-    if (rng() < 0.28) {
-      const h = s * 0.422;
-      plants.add(x, GROUND + h / 2, z, 0.021, h, 0.02, 0x739245);
-      petals.add(x, GROUND + h, z, 0.084, 0.067, 0.074, pick(rng, [0xfff9de, 0xfff9e4, 0xeab868, 0xffcf94]));
-    }
+    const h = 0.091 + rng() * 0.215;
+    tuft(blades, x, GROUND - 0.011, z, h, detail);
+    if (h > 0.237 && frost() < 0.571) dryGrass(stubble, x, GROUND - 0.007, z, h * 1.187, frost);
+    if (h < 0.183 || rng() < 0.61) continue;
+    if (rng() < 0.28) spike(plants, x, GROUND - 0.012, z, h * 1.72, false, detail);
+    else daisy(plants, x, GROUND - 0.012, z, h * 1.41, h * 0.252, pick(detail, ivory), detail);
   }
   stone.build(scene);
   const turf = grass.build(scene, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const leaves = plants.build(scene);
-  const flower = petals.build(scene);
+  const groundCover = meadowSurface(GROUND);
+  const leaves = blades.build(scene, false, groundCover),
+    stalks = stubble.build(scene, false, groundCover),
+    flowers = plants.build(scene, true, groundCover);
   return (season) => {
     turf.material.color.set(turfColor[season]);
-    leaves.visible = flower.visible = season !== 'winter';
+    stalks.visible = season === 'winter';
+    leaves.visible = flowers.visible = !stalks.visible;
   };
 }
 
 function yard(scene, rng) {
   const b = new Blocks(),
-    leaves = new Blocks(),
-    flowers = new Blocks(),
+    flowers = new Flora(),
     ice = new Blocks();
-  for (const [cx, cz, n] of [
-    [-3.64, 0.525, 22],
-    [-5.36, -2.286, 19],
-    [-1.148, -3.688, 13],
-    [2.837, -4.384, 11],
-    [6.007, -8.723, 11],
+  for (const [cx, cz, n, palette] of [
+    [-3.694, -0.432, 18, ivory],
+    [-5.47, -2.349, 16, apricot],
+    [-1.148, -3.688, 13, ivory],
+    [2.617, -4.384, 11, blush],
+    [6.007, -8.723, 13, ivory],
   ]) {
-    const size = 0.808;
     for (let i = 0; i < n; i++) {
-      const x = cx + (rng() - 0.5) * size,
-        z = cz + (rng() - 0.5) * size * 0.692;
-      const h = 0.093 + rng() * 0.352;
-      for (let j = 0; j < 4; j++) {
-        const a = j * 1.57;
-        leaves.add(
-          x + 0.068 * Math.cos(a),
-          GROUND + h * 0.36,
-          z + 0.081 * Math.sin(a),
-          0.076,
-          h * 0.81,
-          0.079,
-          pick(rng, shrubs),
-          0,
-          -a,
-          -0.58,
-        );
-      }
-      if (rng() < 0.49) {
-        leaves.add(x, GROUND + h / 2 + 0.012, z, 0.016, h + 0.032, 0.014, 0x61883a);
-        flowers.add(
-          x,
-          GROUND + h + 0.041,
-          z,
-          0.069,
-          0.061,
-          0.067,
-          pick(rng, [0xffe1a7, 0xffe9cb, 0xf5f1e7, 0xe8b676]),
-        );
-      }
+      const rad = Math.sqrt((i + rng() * 0.4) / n);
+      const x = cx + Math.cos(i * 2.4) * 0.549 * rad,
+        z = cz + Math.sin(i * 2.4) * 0.37 * rad;
+      if (z > shore(x) - 1.435 || onPath(x, z, 0.174)) continue;
+      const height = 0.148 + 0.161 * rng() + (1 - rad) * 0.113;
+      rosette(flowers, x, GROUND - 0.009, z, 0.752 * height, rng);
+      if (i % 5 === 1) spike(flowers, x, GROUND, z, height + 0.174, true, rng);
+      else if (i % 4 !== 3)
+        daisy(flowers, x, GROUND, z, height + 0.094, 0.069 + rng() * 0.032, pick(rng, palette), rng);
     }
     shade(scene, cx, GROUND + 0.008, cz, 1.249, 0.929, 0.451);
   }
   for (let j = 0; j < 61; j++) {
     const x = -5.348 + 0.151 * j,
-      z = Math.round(shore(x) / 0.178) * 0.178;
+      z = Math.round(shore(Math.round(x / BANK.width) * BANK.width) / BANK.step) * BANK.step;
     if (Math.abs(x - PIER.x) < 0.663 || rng() < 0.471) continue;
     const w = 0.068 + 0.183 * rng();
     b.add(x, GROUND - 0.32 - rng() * 0.192, z - 0.052, w, 0.079 + rng() * 0.067, w + 0.055, pick(rng, pebbles));
-    for (let l = 0; l < 4; l++) {
-      const s = 0.037 + rng() * 0.109;
-      leaves.add(x + rng() * 0.174, GROUND - 0.098 * rng(), z - 0.015, s, 0.12, s, pick(rng, shrubs));
-    }
+    if (rng() < 0.64) creeper(flowers, x, z, -1, rng);
     ice.add(x, GROUND + 0.011, z - 0.12, w * 1.424, 0.029, 0.264, 0xe6edf3);
   }
   for (const x of [HOUSE.x - 1.271, HOUSE.x + 1.476]) {
     const z = HOUSE.z + 0.456;
     b.add(x, GROUND + 0.114, z, 0.72, 0.229, 0.367, 0x92938d);
     b.add(x, GROUND + 0.234, z, 0.787, 0.066, 0.406, 0xb5b4a7);
-    for (let j = 0; j < 16; j++) {
-      const px = x + (rng() - 0.5) * 0.72,
-        pz = z + (rng() - 0.5) * 0.273;
-      const h = 0.357 + rng() * 0.254;
-      leaves.add(
-        px,
-        GROUND + 0.315,
-        pz,
-        0.117,
-        0.17 + rng() * 0.148,
-        0.113,
-        pick(rng, shrubs),
-        rng() - 0.462,
-        0,
-        rng() - 0.5,
-      );
-      leaves.add(px, GROUND + (h + 0.177) / 2, pz, 0.028, h - 0.177, 0.028, 0x647f3e);
-      flowers.add(px, GROUND + h, pz, 0.119, 0.091, 0.121, pick(rng, [0xffd178, 0xffedc2, 0xffebe6]));
-    }
+    planter(flowers, x, GROUND + 0.267, z, rng);
     ice.add(x, GROUND + 0.279, z, 0.771, 0.059, 0.404, 0xf1faf8);
   }
   b.build(scene);
-  const plant = leaves.build(scene),
-    flower = flowers.build(scene),
+  const flower = flowers.build(scene, true, meadowSurface(GROUND)),
     snow = ice.build(scene, undefined, false);
   return (s) => {
-    plant.visible = flower.visible = s !== 'winter';
+    flower.visible = s !== 'winter';
     snow.visible = s === 'winter';
   };
-}
-
-export function bamboo(batch, x, y, z, height, scale, rng) {
-  const segs = Math.ceil(height / (0.417 * scale));
-  const drift = (rng() - 0.5) * 0.246;
-  for (let i = 0; i < segs; i++) {
-    const s = height / segs,
-      r = i / segs;
-    const px = x + r * drift * height;
-    const d = scale * (0.091 - 0.039 * r);
-    const py = y + s * (i + 0.5);
-    batch.add(px, py, z, d, s * 1.04, d, tint(0x6c864a, 0.6 + r * 0.77), 0, 0, -drift);
-    batch.add(px + (drift * s) / 2, py + s / 2, z, d * 1.27, scale * 0.033, d * 1.27, 0x9ba75d, 0, 0, -drift);
-    if (r < 0.32 || rng() < 0.4) continue;
-    const side = rng() < 0.5 ? 1 : -1;
-    const arm = (0.37 + rng() * 0.43) * scale;
-    batch.beam(
-      vec(px, py, z),
-      vec(px + side * arm, py + arm * 0.4, z + 0.106),
-      0.019 * scale,
-      0.019 * scale,
-      0x60763f,
-    );
-    for (let j = 0; j < 8; j++) {
-      const f = rng();
-      batch.add(
-        px + side * (0.059 + arm * f),
-        py + arm * 0.4 * f - 0.041,
-        z + 0.135 + (rng() - 0.5) * 0.187,
-        0.089 * scale,
-        scale * (0.18 + 0.135 * rng()),
-        0.042 * scale,
-        pick(rng, shrubs),
-        rng(),
-        rng(),
-        side * (rng() + 0.28),
-      );
-    }
-  }
 }
 
 function bench(scene) {
@@ -300,13 +229,23 @@ export function landscape(scene) {
     hills = valley(scene),
     changeYard = yard(scene, rng);
   const grove = new Blocks(),
+    foliage = new Flora(),
     snow = new Blocks();
   for (let i = 0; i < 26; i++)
-    bamboo(grove, -10.562 - rng() * 1.798, GROUND, 3.57 - rng() * 2.645, 1.626 + rng() * 2.866, 1.02, rng);
+    bamboo(grove, foliage, -10.562 - rng() * 1.798, GROUND, 3.57 - rng() * 2.645, 1.626 + rng() * 2.866, 1.02, rng);
   for (let i = 0; i < 13; i++)
-    bamboo(grove, -15.39 - rng() * 0.573, GROUND, -9.804 - rng() * 3.941, 1.479 + rng() * 1.821, 0.77, rng);
+    bamboo(
+      grove,
+      foliage,
+      -15.39 - rng() * 0.573,
+      GROUND,
+      -9.804 - rng() * 3.941,
+      1.479 + rng() * 1.821,
+      0.77,
+      rng,
+    );
   for (let i = 0; i < 8; i++)
-    bamboo(grove, -7.117 - rng() * 0.435, GROUND, 2.141 + rng() * 0.35, 1.642 + rng() * 0.947, 0.633, rng);
+    bamboo(grove, foliage, -7.117 - rng() * 0.435, GROUND, 2.141 + rng() * 0.35, 1.642 + rng() * 0.947, 0.633, rng);
   const rear = random(6711);
   for (const [x, z, count, height] of [
     [-9.263, -30.928, 9, 3.66],
@@ -318,7 +257,7 @@ export function landscape(scene) {
     for (let i = 0; i < count; i++) {
       const u = x + (rear() - 0.5) * 1.18,
         v = z + (rear() - 0.5) * 1.64;
-      bamboo(grove, u, GROUND, v, height * (0.43 + 0.61 * rear()), 0.83, rear);
+      bamboo(grove, foliage, u, GROUND, v, height * (0.43 + 0.61 * rear()), 0.83, rear);
     }
   }
   const bankBamboo = random(204);
@@ -326,22 +265,11 @@ export function landscape(scene) {
     const x = 13.624 + bankBamboo() * 5.27;
     const z = 5.96 + (x - 13.624) * 1.126 + (j % 2 ? 1 : -1) * (1.55 + bankBamboo() * 1.827);
     const height = hills.sample(x, z).y;
-    bamboo(grove, x, height - 0.074, z, 2.073 + bankBamboo() * 2.562, 0.917, bankBamboo);
+    bamboo(grove, foliage, x, height - 0.074, z, 2.073 + bankBamboo() * 2.562, 0.917, bankBamboo);
   }
-  const stalks = grove.build(scene);
-  const foliageMat = stalks.material;
-  stalks.material = foliageMat.clone();
-  stalks.material.onBeforeCompile = (shader) => {
-    foliageMat.onBeforeCompile(shader);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <alphatest_fragment>',
-      `
-      if(length(vViewPosition)<5.481)discard;
-      #include <alphatest_fragment>
-    `,
-    );
-  };
-  const shoreLife = banks(scene);
+  clearView(grove.build(scene));
+  clearView(foliage.build(scene, true));
+  const shoreLife = banks(scene, hills.sample);
   const estate = courtyard(scene);
   const hut = cottage(scene, GROUND);
   const bridge = stoneBridge(

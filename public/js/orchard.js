@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
-import { Blocks, blockSurface, group, pick, random, shade, target, tint, vec, TAU, clamp } from './blocks.js';
+import { Blocks, group, pick, random, shade, target, tint, vec, clamp } from './blocks.js';
 import { GROUND, TREE, shore } from './world.js';
+import { Flora, leafSurface, revolve } from './flora.js';
+import { blossom } from './wildflowers.js';
 
 const foliage = {
   spring: [0x76a352, 0xa7c766, 0xcbda7b],
@@ -10,19 +12,19 @@ const foliage = {
 };
 const fruits = [0xaa3022, 0xc23e24, 0xb8291d, 0xbd4227];
 
-function jujube(parent) {
-  const root = group(parent, 0, 0, 0);
-  const b = new Blocks();
-  b.add(0, 0, 0, 0.137, 0.193, 0.132, 0xffffff);
-  b.add(0, 0, 0, 0.173, 0.125, 0.142, 0xfbe9d5);
-  b.add(0, 0, 0, 0.127, 0.152, 0.165, 0xe8d4bc);
-  b.add(-0.041, 0.046, 0.085, 0.037, 0.041, 0.012, 0xffebc7);
-  const fruit = b.build(root, blockSurface());
-  const stem = new Blocks();
-  stem.add(0, 0.142, 0, 0.018, 0.127, 0.021, 0x654f27);
-  stem.add(0.059, 0.148, 0, 0.125, 0.039, 0.057, 0x778e30, 0.49, 0, 0.29);
-  stem.build(root);
-  return { root, fruit };
+function fruitModels() {
+  const fruit = new Flora(),
+    stem = new Flora();
+  revolve(fruit, 0, 0, 0, 0.083, 0xfff9e7, [
+    [-1.22, 0.39, 0.632],
+    [-0.796, 0.921, 0.771],
+    [0.424, 1, 1.14],
+    [1.024, 0.727, 1.13],
+    [1.073, 0.219, 0.792],
+  ]);
+  stem.stem(vec(0, 0.087, 0), vec(0, 0.194, -0.038), 0.016, 0.025, 0x684326);
+  stem.leaf(0, 0.158, -0.022, 0.364, 0.167, -0.035, 0.087, 0.045, 0x7f9c44);
+  return { fruit: fruit.geometry(), stem: stem.mesh(true) };
 }
 
 export function orchard(scene) {
@@ -30,14 +32,26 @@ export function orchard(scene) {
   root.scale.set(0.947, 0.921, 1);
   const rng = random(324),
     bark = new Blocks(),
-    buds = new Blocks(),
+    buds = new Flora(),
     caps = new Blocks();
-  const green = Array.from({ length: 3 }, () => new Blocks());
+  const green = Array.from({ length: 3 }, () => new Flora());
   const positions = [];
   function limb(nodes) {
     for (let j = 0; j < nodes.length - 1; j++) {
       const [x, y, z, r] = nodes[j],
         [x1, y1, z1, r1] = nodes[j + 1];
+      if (r < 0.157) {
+        bark.beam(
+          vec(x, y, z),
+          vec(x1, y1, z1),
+          (r + r1) * 0.5,
+          (r + r1) * 0.458,
+          pick(rng, [0x634631, 0x76543b, 0x58402e]),
+        );
+        if (r > 0.052)
+          caps.beam(vec(x, y + r * 0.39, z), vec(x1, y1 + r1 * 0.44, z1), r * 0.812, r * 0.682, 0xe1edf3);
+        continue;
+      }
       const segs = Math.ceil(Math.hypot(x1 - x, y1 - y, z1 - z) / Math.max(0.055, r * 0.32));
       for (let i = 0; i <= segs; i++) {
         const t = i / segs;
@@ -49,8 +63,6 @@ export function orchard(scene) {
         bark.add(a, y + (y1 - y) * t, c, w, Math.max(w * 0.88, h + 0.012), w * 0.936, col, 0, 0.142);
         if (w > 0.28)
           bark.add(a - w * 0.25, y + (y1 - y) * t, c + w * 0.48, w * 0.196, w * 1.17, w * 0.121, tint(col, 0.786));
-        if (i % 3 === 0 && w <= 0.121)
-          caps.add(a, y + (y1 - y) * t + w * 0.52, c, w + 0.023, w * 0.55, w, 0xe1edf3);
       }
     }
   }
@@ -132,49 +144,52 @@ export function orchard(scene) {
           [x, y, z, 0.046],
           [p, q, s, 0.024],
         ]);
-        for (let k = 0; k < 13; k++) {
-          const t = k / 13,
-            a = rng() * TAU,
-            radius = rng() * 0.246;
-          const lx = x + (p - x) * t + radius * Math.cos(a),
-            ly = y + (q - y) * t + rng() * 0.212 - 0.015,
-            lz = z + (s - z) * t + radius * Math.sin(a);
-          const size = 0.093 + 0.09 * rng(),
-            angle = (rng() - 0.5) * 1.75;
-          green[Math.floor(rng() * 3)].add(
-            lx,
-            ly,
-            lz,
-            size,
-            0.057,
-            size * 0.745,
-            tint(0xffffff, 0.73 + 0.26 * rng()),
-            rng() * 1.45,
+        const theta = Math.atan2(s - z, p - x);
+        for (let k = 0; k < 15; k++) {
+          const t = 0.213 + 0.056 * k;
+          const u = x + (p - x) * t,
+            v = z + (s - z) * t,
+            h = y + (q - y) * t;
+          const angle = theta + (k % 2 ? 1 : -1) * (0.561 + rng() * 1.225);
+          const reach = 0.163 + rng() * 0.159;
+          const rise = -0.102 + rng() * 0.289;
+          const leaf = green[Math.floor(rng() * green.length)];
+          leaf.leaf(
+            u,
+            h,
+            v,
             angle,
-            rng() - 0.5,
+            reach,
+            rise,
+            reach * 0.566,
+            reach * 0.258,
+            tint(0xffffff, 0.656 + rng() * 0.344),
           );
-          if (k === 8) buds.add(lx, ly + 0.031, lz, 0.09, 0.08, 0.096, pick(rng, [0xffedaa, 0xfff4d6, 0xfff8e9]));
+          if (k === 11) blossom(buds, u, h + 0.013, v, 0.068, angle, pick(rng, [0xffe6a1, 0xfff3cd, 0xfff7db]));
         }
       }
     }
   }
   bark.build(root);
-  const flowers = buds.build(root),
+  const flowers = buds.build(root, false),
     frost = caps.build(root);
-  const leaves = green.map((p) => p.build(root, blockSurface()));
+  const leaves = green.map((p) => p.build(root, true, leafSurface()));
+  const models = fruitModels();
   const dates = positions.map(([x, y, z], i) => {
-    const d = jujube(root);
-    d.root.position.set(x, y, z);
-    d.root.rotation.z = (rng() - 0.5) * 0.51;
-    return { ...d, home: vec(x, y, z), color: fruits[i % fruits.length], delay: 0 };
+    const branch = group(root, x, y, z);
+    const fruit = new THREE.Mesh(models.fruit, leafSurface());
+    fruit.castShadow = fruit.receiveShadow = true;
+    branch.add(fruit, models.stem.clone());
+    return { root: branch, fruit, home: vec(x, y, z), color: fruits[i % fruits.length], delay: 0 };
   });
   const body = target(root, 'tree', '摇一摇枣树', 0.241, 1.591, 0, 0.972, 3.39, 0.99);
   const crown = target(root, 'tree', '摇一摇枣树', 0.45, 3.741, 0.22, 5.773, 2.568, 2.252);
   shade(scene, TREE.x, GROUND, TREE.z, 2.4, 1.315, 0.53);
   const dropped = [],
-    flakes = new Blocks();
-  for (let i = 0; i < 46; i++) flakes.add(i, 0, 0, 1, 1, 1, 0xffffff);
-  const litter = flakes.build(scene, new THREE.MeshLambertMaterial(), false);
+    flakes = new Flora();
+  flakes.leaf(-0.612, 0, 0, 0, 1.224, 0.021, 0.824, 0.156, 0xffffff);
+  const litter = new THREE.InstancedMesh(flakes.geometry(), leafSurface(), 46);
+  scene.add(litter);
   litter.frustumCulled = false;
   litter.count = 0;
   const marker = new THREE.Object3D();

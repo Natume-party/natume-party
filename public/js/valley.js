@@ -1,6 +1,8 @@
 import { margin, MOON } from './layout.js';
 import * as THREE from '../vendor/three.module.js';
-import { Blocks, random, clamp, TAU, tint, pick, ease } from './blocks.js';
+import { Blocks, random, clamp, TAU, tint, pick, ease, vec } from './blocks.js';
+import { Flora, leafSurface } from './flora.js';
+import { blades, daisy, spike, ivory, apricot } from './wildflowers.js';
 export const shore = (x) => {
   if (x < -6) {
     const t = -x - 6;
@@ -16,6 +18,12 @@ export const riverWidth = (x) =>
   5.41 - 0.079 * clamp(x, 0, 7) + Math.min(4.2, Math.max(0, Math.abs(x) - 6) * 0.273);
 export const nearShore = (x) => shore(x) + riverWidth(x) + 9.154 * Math.exp(-((x - 0.18) ** 2) / 14.32);
 export const riverZ = (x) => shore(x) + riverWidth(x) * 0.5;
+
+const landingStart = nearShore(8.353) + 0.69;
+export const landingZ = (index) => landingStart + index * 0.261 + 0.32 * Math.sin(index * 0.481);
+export function onLanding(x, z) {
+  return x > 7.542 && x < 18.471 && Math.abs(z - landingZ((x - 8.357) / 0.221)) < 1.356;
+}
 
 function hash2(x, z) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263);
@@ -125,7 +133,9 @@ function groundMaterial() {
       float cover=smoothstep(.37,.86,abs(normalize(cross(dFdx(hillside),dFdy(hillside))).y));
       vec3 snow=vec3(.69,.802,.881)*(.653+diffuseColor.g*.746);
       diffuseColor.rgb=mix(diffuseColor.rgb,snow,frost*cover);
-      diffuseColor.rgb*=mix(1.,detail,smoothstep(.61,3.,hillside.y));
+      float fleck=rockHash(floor(hillside.xz*vec2(11.,16.)));
+      float grass=.896+.149*roughnessAt(hillside.xz*2.1)+.097*fleck;
+      diffuseColor.rgb*=mix(grass,detail,smoothstep(.61,3.,hillside.y));
     `,
       );
   };
@@ -185,7 +195,11 @@ function terrain(scene) {
     const width = pos.getX(k + 1) - pos.getX(k),
       depth = pos.getZ(k + SEGMENTS + 1) - pos.getZ(k);
     if (a + b < 1) return { y: ul + (ur - ul) * a + (bl - ul) * b, dx: (ur - ul) / width, dz: (bl - ul) / depth };
-    return { y: br + (bl - br) * (1 - a) + (ur - br) * (1 - b), dx: (br - bl) / width, dz: (br - ur) / depth };
+    return {
+      y: br + (bl - br) * (1 - a) + (ur - br) * (1 - b),
+      dx: (br - bl) / width,
+      dz: (br - ur) / depth,
+    };
   }
   return { hill, sample };
 }
@@ -325,8 +339,33 @@ function boulders(scene, rng, sample) {
   };
 }
 
-function woodlandSurface() {
-  const mat = new THREE.MeshLambertMaterial();
+function understory() {
+  const tuft = new Flora();
+  blades(tuft, 0, 0, 0, 1, -5 * 2.4, 0xf5f8e3, random(4401));
+  return tuft.geometry();
+}
+
+function pineTier() {
+  const tier = new Flora();
+  const top = tier.vertex(0.049, 0.68, -0.055, 0xffffff);
+  const foot = tier.vertex(0, -0.16, 0, 0x9fb8ad);
+  const skirt = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i * TAU) / 10;
+    const r = (i % 2 ? 0.36 : 0.645) + 0.061 * Math.sin(3 * a);
+    const y = (i % 2 ? -0.23 : -0.45) + 0.077 * Math.cos(2 * a);
+    skirt.push(tier.vertex(r * Math.cos(a), y, r * Math.sin(a), i % 2 ? 0xc2d4c9 : 0xffffff));
+  }
+  for (let i = 0; i < skirt.length; i++) {
+    const next = skirt[(i + 1) % skirt.length];
+    tier.triangle(top, next, skirt[i]);
+    tier.triangle(foot, skirt[i], next);
+  }
+  return tier.geometry();
+}
+
+function woodlandSurface(vertexColors) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors });
   mat.onBeforeCompile = (shader) => {
     const varying = 'varying vec3 canopyPos; varying float tip;\n';
     shader.vertexShader =
@@ -376,7 +415,8 @@ function canopy(scene, rng, sites, sample) {
       z = Math.sin(theta) * r;
     const parts = sample(x, z),
       bottom = parts.y;
-    if (nearSteps(x, z) || margin(x, z) > -0.816 || Math.hypot(parts.dx, parts.dz) > 0.797) continue;
+    const edge = margin(x, z);
+    if (nearSteps(x, z) || edge > -0.816 || Math.hypot(parts.dx, parts.dz) > 0.797) continue;
     if (Math.hypot(x, z + 3.36) < 21.74) continue;
     if (
       bottom < 0.48 ||
@@ -393,56 +433,70 @@ function canopy(scene, rng, sites, sample) {
     const kind = i % 4;
     const size = (0.516 + rng() * 0.814) * (1.367 - density * 0.682) * (r > 25 ? 0.943 : 1);
     const base = bottom - 0.074;
-    trunks.add(x, base + 0.306 * size, z, 0.079 * size, 1.206 * size, 0.071 * size, 0x584f42);
+    trunks.add(x, base + 0.357 * size, z, 0.079 * size, 1.315 * size, 0.071 * size, 0x584f42);
+    const close = edge > -12 || Math.hypot(x - 10, z + 32) < 12;
     const conifer = kind === 1,
-      count = conifer ? 4 : 5;
-    for (let j = 0; j < count; j++) {
-      const a = (TAU * j) / count;
-      const offset = conifer ? 0 : j === 0 ? 0 : 0.286 * size;
-      const h = conifer ? size * (0.61 + j * 0.19) : size * (j === 0 ? 1.13 : 0.93 + rng() * 0.18);
-      const w = conifer ? (0.718 - j * 0.097) * size : size * (0.463 + 0.285 * rng());
-      const leaf = clusters[kind];
-      leaf.add(
-        x + Math.cos(a) * offset,
-        base + h,
-        z + Math.sin(a) * offset,
+      tiers = conifer ? 4 : 5;
+    const count = close ? tiers : tiers - 1;
+    for (let j = 0; j < tiers; j++) {
+      const level = j / (count - 1);
+      const h = conifer ? 0.56 + level * 0.66 : j === 0 ? 1.153 : 0.762 + 0.287 * rng() + 0.086 * (j % 2);
+      const w = size * (conifer ? 0.78 - level * 0.36 : 0.53 + 0.294 * rng());
+      const light = 0.628 + rng() * 0.352;
+      const lean = rng() - 0.5;
+      // 远处少一层树冠，保留随机数序列以固定后续树木和山石的落点。
+      if (j >= count) continue;
+      const a = theta + TAU * level + lean * 0.52;
+      const offset = size * (conifer || !j ? 0.044 : 0.317 + lean * 0.138);
+      const cx = x + Math.cos(a) * offset,
+        cy = base + h * size,
+        cz = z + Math.sin(a) * offset;
+      if (close && j && !conifer) {
+        const start = vec(x, base + (0.426 + 0.16 * level) * size, z);
+        trunks.beam(start, vec(cx, cy, cz), 0.041 * size, 0.034 * size, 0x594937);
+      }
+      const height = conifer ? 0.912 + level * 0.266 : kind === 0 ? 0.806 : kind === 2 ? 0.933 : 1.11;
+      const lightness = conifer ? 0.842 + 0.218 * level : j === 0 ? 1.096 : 0.943;
+      clusters[kind].add(
+        cx,
+        cy,
+        cz,
         w,
-        conifer ? w * 1.02 : w * 0.983,
-        w,
-        tint(0xffffff, 0.629 + rng() * 0.352),
-        rng() * 0.076,
+        w * height,
+        w * 0.881,
+        tint(0xffffff, light * lightness),
+        lean * 0.384,
         theta + j * 1.83,
-        0.028,
+        0.095 * Math.sin(a),
       );
     }
   }
   trunks.build(scene, undefined, false);
-  const trees = clusters.map((cluster, j) => {
-    const unit = j === 1 ? new THREE.ConeGeometry(0.641, 1.462, 7) : new THREE.IcosahedronGeometry(0.612);
-    const normals = unit.attributes.normal;
-    const pos = unit.attributes.position;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).normalize();
-      normals.setXYZ(i, v.x, v.y, v.z);
-    }
-    const tree = cluster.build(scene, woodlandSurface(), false);
-    tree.geometry = unit;
-    tree.computeBoundingSphere();
-    return tree;
-  });
-  return trees;
+  const crown = new THREE.IcosahedronGeometry(0.612);
+  const { normal, position } = crown.attributes;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i).normalize();
+    normal.setXYZ(i, v.x, v.y, v.z);
+  }
+  return clusters.map((cluster, j) =>
+    cluster.build(scene, woodlandSurface(j === 1), false, j === 1 ? pineTier() : crown),
+  );
 }
 export function valley(scene) {
   const rng = random(931),
     { hill, sample } = terrain(scene);
   const { sites, windows } = cottages(scene, rng);
-  const undergrowth = new Blocks();
+  const undergrowth = new Blocks(),
+    flowers = new Flora();
+  const groundLeaves = understory(),
+    accents = random(868);
   hillSteps(scene, sample);
   function patch(x, z, draw) {
+    const edge = margin(x, z);
     if (
       nearSteps(x, z) ||
-      margin(x, z) > -0.19 ||
+      edge > -0.19 ||
       (Math.abs(x) < 10.6 && z > -14.3) ||
       tributary(x, z) < 0.44 ||
       (Math.abs(z + 39) < 2.28 && Math.abs(x - 7.72) < 5.26)
@@ -451,35 +505,46 @@ export function valley(scene) {
     const { y, dx, dz } = sample(x, z);
     if (y < 0.3 || Math.hypot(dx, dz) > 1.64 || fbm(x * 0.67, z * 0.36) < 0.428) return;
     const factor = draw() * 0.42 + 0.177;
-    const leaf = pick(draw, [0x556645, 0x556b50, 0x708741, 0x728038, 0x99a864]);
+    const leaf = pick(draw, [0x6a8956, 0x607f5a, 0x84954c, 0x88924b, 0x91a757]);
+    const flowerPatch = y < 4.72 && factor > 0.349 && accents() < 0.224;
+    const near = edge > -8.6;
+    const hue = x < -9 ? ivory : apricot;
     for (let j = 0; j < 4; j++) {
       const u = x + (draw() - 0.5) * factor,
         v = z + (draw() - 0.5) * factor;
-      const h = sample(u, v).y;
+      const ground = sample(u, v);
       const w = (0.332 + draw() * 0.721) * factor;
-      undergrowth.add(
-        u,
-        h + w * 0.151,
-        v,
-        w,
-        w * 0.727,
-        w,
-        tint(leaf, 0.693 + 0.37 * draw()),
-        0.13,
-        draw() * 1.91,
-        -0.169,
-      );
+      const color = tint(leaf, 0.828 + 0.37 * draw());
+      const yaw = (draw() - 0.5) * TAU;
+      if (ground.y < 0.21 || (j > 1 && !near) || onLanding(u, v)) continue;
+      const slope = Math.hypot(ground.dx, ground.dz);
+      const angle = slope < 0.15 ? yaw : Math.atan2(ground.dz, -ground.dx) - 0.826 + yaw * 0.14;
+      const height = w * (0.694 + 0.122 * j);
+      const span = (w * 1.021) / (1 + 0.742 * slope);
+      undergrowth.add(u, ground.y, v, span, height, span, color, 0, angle);
+      if (!flowerPatch || slope > 0.46 || ground.y < 0.467 || j > 1 || nearSteps(u, v)) continue;
+      const h = factor * (0.834 + accents() * 0.27);
+      if (j === 0 && accents() < 0.586) spike(flowers, u, ground.y - 0.005, v, h, x < -9, accents);
+      else daisy(flowers, u, ground.y - 0.005, v, h, h * 0.216, pick(accents, hue), accents);
     }
   }
   const verge = random(741);
   for (let k = 0; k < 550; k++) patch(-12.86 - verge() * 10.95, 5.374 - verge() * 11.3, verge);
   for (let k = 0; k < 6100; k++) patch((rng() - 0.41) * 55.5, -5.63 - rng() * 34.24, rng);
-  const bush = undergrowth.build(scene, new THREE.MeshLambertMaterial({ vertexColors: true }), false);
+  for (let k = 0; k < 615; k++) {
+    const x = verge() * 40 - 17;
+    const z = nearShore(x) + 2.191 + 6.718 * verge();
+    patch(x, z, verge);
+  }
+  const bush = undergrowth.build(scene, leafSurface(), false, groundLeaves);
+  const wild = flowers.build(scene, false);
   const trees = canopy(scene, rng, sites, sample),
     banks = boulders(scene, rng, sample);
   return {
     hill,
     trees,
+    bush,
+    wild,
     sample,
     season(s) {
       trees.forEach((mesh, i) => mesh.material.color.set(seasonTint[s][i]));
@@ -488,7 +553,8 @@ export function valley(scene) {
       );
       hill.material.userData.snow.value = Number(s === 'winter');
       banks(s);
-      bush.visible = s !== 'winter';
+      bush.visible = wild.visible = s !== 'winter';
+      bush.material.color.set(s === 'autumn' ? 0xffe7bd : s === 'spring' ? 0xecffdc : 0xe4f6f1);
     },
     update(night) {
       windows.visible = night > 0.355;

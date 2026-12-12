@@ -1,7 +1,8 @@
 import { aqueduct } from './aqueduct.js';
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, group, lantern, lattice, pick, random, shade, target, tint, vec, TAU } from './blocks.js';
-import { bamboo } from './world.js';
+import { bamboo } from './bamboo.js';
+import { Flora, leafSurface } from './flora.js';
 import { scholar } from './scholar.js';
 import { precipitation } from './weather.js';
 import { createSky } from './sky.js';
@@ -282,7 +283,19 @@ function teaCorner(scene, b, targets) {
   vase(b, 2.192, 0.617, -1.04, 1.244, porcelain);
   b.add(2.192, 0.305, -1.04, 0.344, 0.61, 0.334, wood);
   const rng = random(549);
-  for (let i = 0; i < 4; i++) bamboo(b, 2.19, 1.027, -1.044, 1.141 + rng() * 0.523, 0.427, rng);
+  const branches = new Flora();
+  for (let i = 0; i < 4; i++)
+    bamboo(
+      b,
+      branches,
+      2.19 + 0.037 * Math.cos(i * 2.4),
+      1.027,
+      -1.044 + 0.037 * Math.sin(i * 2.4),
+      1.141 + rng() * 0.523,
+      0.427,
+      rng,
+    );
+  branches.build(scene, true);
   const vapour = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshBasicMaterial({
@@ -330,7 +343,8 @@ function scroll(scene, b, targets) {
 
 function scenery(scene, rng) {
   const tree = new Blocks(),
-    foliage = new Blocks(),
+    foliage = new Flora(),
+    forest = new Blocks(),
     fruit = new Blocks(),
     towers = new Blocks();
   const path = [
@@ -352,23 +366,29 @@ function scenery(scene, rng) {
       fruit.add(x + 0.186, y - 0.191, -2.212, 0.088, 0.139, 0.097, 0xac3420);
       fruit.add(x + 0.266, y - 0.175, -2.23, 0.068, 0.123, 0.09, 0xc83c24);
     }
-    for (let k = 0; k < 43; k++) {
-      foliage.add(
-        x + rng() * 0.479 - 0.26,
-        y + rng() * 0.283 - 0.101,
-        -2.17 - rng() * 0.232,
-        0.093,
-        0.033,
-        0.069,
-        tint(0xffffff, 0.66 + 0.33 * rng()),
-        rng() * 1.211,
-        rng(),
-        rng() - 0.55,
-      );
+    for (let k = 0; k < 6; k++) {
+      const a = k * 2.39;
+      const base = vec(x, y, -2.224);
+      const tip = vec(x + Math.cos(a) * 0.274, y + rng() * 0.312 - 0.057, -2.224 + Math.sin(a) * 0.174);
+      tree.beam(base, tip, 0.015, 0.012, wood);
+      for (let j = 0; j < 7; j++) {
+        const p = base.clone().lerp(tip, 0.251 + 0.124 * j);
+        foliage.leaf(
+          p.x,
+          p.y,
+          p.z,
+          a + (j % 2 ? 1.181 : -1.181),
+          0.087 + rng() * 0.115,
+          rng() * 0.14 - 0.081,
+          0.084,
+          0.029,
+          tint(0xffffff, 0.682 + 0.3 * rng()),
+        );
+      }
     }
   }
   tree.build(scene);
-  const greens = foliage.build(scene, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const greens = foliage.build(scene, true, leafSurface());
   const berries = fruit.build(scene, new THREE.MeshLambertMaterial({ vertexColors: true }));
   for (let i = 0; i < 28; i++) {
     const x = rng() * 26 - 13,
@@ -385,17 +405,18 @@ function scenery(scene, rng) {
     const h = (rng() * 1.21 + 0.224 + (Math.sin(x * 1.216) + 1) * 0.208) * Math.min(1, (-z - 10.8) / 4);
     towers.add(x, h / 2 + 0.813, z, 0.122, h, 0.132, pick(rng, [0x476450, 0x8d9254, 0x698662]));
     for (let j = 0; j < 5; j++)
-      towers.add(
+      forest.add(
         x + rng() * 0.441 - 0.217,
         h + 0.799 + rng() * 0.227,
         z + rng() * 0.56,
-        0.303,
-        0.221,
-        0.368,
+        0.423,
+        0.398,
+        0.491,
         pick(rng, [0x5e7959, 0x7f9954, 0x7e934d]),
       );
   }
   towers.build(scene, undefined, false);
+  forest.build(scene, new THREE.MeshLambertMaterial(), false, new THREE.IcosahedronGeometry(0.621));
   const pond = new THREE.Mesh(new THREE.PlaneGeometry(62, 35), new THREE.MeshBasicMaterial({ color: 0x8ab5b8 }));
   pond.rotation.x = -Math.PI / 2;
   pond.position.set(0, 0.938, -19.2);
@@ -453,7 +474,8 @@ export function study() {
     lamps.push({ light, glow });
   }
   const stand = group(scene, -2.231, 0, 1.258);
-  const bonsai = new Blocks();
+  const bonsai = new Blocks(),
+    needles = new Flora();
   woodTable(bonsai, 0, 0, 0.699, 0.587, 0.519);
   bonsai.add(0, 0.675, 0, 0.491, 0.143, 0.326, 0x71877e);
   bonsai.add(0, 0.76, 0, 0.534, 0.048, 0.371, 0x99ac9a);
@@ -466,17 +488,27 @@ export function study() {
     [0, 1.302],
   ]) {
     bonsai.beam(vec(-0.026, 1.025, 0), vec(x, y, 0), 0.043, 0.038, edge);
-    for (let i = 0; i < 24; i++)
-      bonsai.add(
-        x + rng() * 0.205 - 0.096,
-        y + 0.068 * rng(),
-        rng() * 0.241 - 0.121,
-        0.087,
-        0.083,
-        0.072,
-        pick(rng, [0x63844a, 0x667536, 0x8a9d46, 0x415c3c]),
-      );
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.4,
+        spread = 0.126 * Math.sqrt(i / 10);
+      const end = vec(x + Math.cos(a) * spread, y + (0.117 - spread * 0.669), Math.sin(a) * spread);
+      bonsai.beam(vec(x, y, 0), end, 0.012, 0.014, edge);
+      for (let j = 0; j < 10; j++) {
+        needles.leaf(
+          end.x,
+          end.y,
+          end.z,
+          a + j * 2.4,
+          0.047 + rng() * 0.066,
+          0.014 + 0.056 * rng(),
+          0.041,
+          0.012,
+          pick(rng, [0x6c985b, 0x497c52, 0x7ca458, 0x39634b]),
+        );
+      }
+    }
   }
+  needles.build(stand, true);
   bonsai.build(stand);
   shade(stand, 0, 0, 0, 1.07, 0.937, 0.37);
   b.build(scene);

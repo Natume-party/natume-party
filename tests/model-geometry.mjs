@@ -658,3 +658,84 @@ test('渡槽主跨与阀门从首页可点按，闸室高点和跌水在独立�
     assert.equal(pickAt(camera, gate.hit, [gate.hit, field.hit, tree.body])?.userData.id, 'irrigate');
   }
 });
+
+test('林下草丛沿真实山坡分布，根部贴地，叶片露出地面', () => {
+  const { bush, sample } = yard.hills;
+  const point = new THREE.Vector3(),
+    placement = new THREE.Matrix4();
+  const { position } = bush.geometry.attributes;
+  assert.ok(bush.count > 0);
+  let roots = 0;
+  for (let i = 0; i < bush.count; i++) {
+    bush.getMatrixAt(i, placement);
+    for (let j = 0; j < position.count; j++) {
+      point.fromBufferAttribute(position, j).applyMatrix4(placement);
+      const ground = sample(point.x, point.z).y;
+      if (position.getY(j) < 0) {
+        roots++;
+        assert.ok(point.y <= ground && ground - point.y < 0.142);
+      } else assert.ok(point.y > ground);
+    }
+  }
+  assert.ok(roots >= bush.count * 4);
+});
+
+test('荷池与山野各自切换四季，重新开花时颜色恢复', () => {
+  const { reeds, pads, flowers } = yard.estate.water;
+  const { bush, wild } = yard.hills;
+  assert.notEqual(reeds.material, pads.material);
+  assert.notEqual(bush.material, wild.material);
+  for (const season of ['summer', 'autumn', 'winter', 'spring', 'summer']) {
+    yard.season(season);
+    assert.equal(pads.visible, season !== 'winter');
+    assert.equal(reeds.visible, true);
+    assert.equal(flowers.visible, season === 'summer' || season === 'autumn');
+    assert.equal(bush.visible, season !== 'winter');
+    assert.equal(wild.visible, bush.visible);
+    assert.equal(wild.material.color.getHex(), 0xffffff);
+    if (season === 'summer') {
+      assert.equal(pads.material.color.getHex(), 0xffffff);
+      assert.equal(reeds.material.color.getHex(), 0xffffff);
+    }
+  }
+});
+
+test('六畦作物独立生长与采收，重复种植复用相同的幼苗和成熟模型', () => {
+  const plot = garden(new THREE.Scene());
+  const data = { basket: [0, 0, 0], beds: Array(6).fill(null) };
+  const models = new Set();
+  const materials = new Set();
+  for (let cycle = 0; cycle < 2; cycle++) {
+    const time = 1 + cycle * GROW_MS;
+    for (let i = 0; i < 6; i++) {
+      tend(data, i, i % 3, time);
+      tend(data, i, 'water', time);
+    }
+    plot.update(data, time, false);
+    const seedlings = plot.beds.map(({ plant }) => plant.children[0].geometry);
+    plot.update(loadGarden(JSON.stringify(data)), time + GROW_MS, false);
+    plot.root.updateMatrixWorld(true);
+    for (const [i, { plant }] of plot.beds.entries()) {
+      assert.equal(plant.visible, true);
+      const full = plant.children[0].geometry;
+      assert.notEqual(full, seedlings[i]);
+      models.add(full);
+      models.add(seedlings[i]);
+      assert.equal(plant.children.length, 9);
+      const bounds = [];
+      for (const sprout of plant.children) {
+        assert.equal(sprout.geometry, full);
+        const box = new THREE.Box3().setFromObject(sprout, true);
+        assert.ok(bounds.every((b) => !b.intersectsBox(box)));
+        bounds.push(box);
+        materials.add(sprout.material);
+      }
+      tend(data, i, 'pick', time + GROW_MS);
+    }
+    plot.update(data, time + GROW_MS, false);
+    assert.ok(plot.beds.every((bed) => !bed.plant.visible));
+  }
+  assert.equal(models.size, 6);
+  assert.equal(materials.size, 1);
+  assert.deepEqual(data.basket, [4, 4, 4]);
+});

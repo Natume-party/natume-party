@@ -1,4 +1,6 @@
 import { HOUSE } from './layout.js';
+import { Flora } from './flora.js';
+import { planter } from './wildflowers.js';
 import * as THREE from '../vendor/three.module.js';
 import { Blocks, box, group, halo, lantern, lattice, pick, random, shade, target, tint, vec } from './blocks.js';
 
@@ -107,7 +109,7 @@ function doorPanel(parent, side, glass) {
   return pivot;
 }
 
-function rear(root, b, glass) {
+function rear(root, b, glass, flowers) {
   const z = -3.702;
   const pane = new THREE.Mesh(new THREE.CircleGeometry(0.787, 72), glass);
   pane.position.set(0, 1.479, z);
@@ -150,24 +152,7 @@ function rear(root, b, glass) {
     b.add(side * 2.031, 2.082, z, 0.706, 0.104, 0.091, timber, 0, 0, 0.785 * side);
     b.add(side * 1.744, 0.637, z - 0.171, 0.721, 0.347, 0.414, 0x907658);
     b.add(side * 1.744, 0.774, z - 0.171, 0.771, 0.065, 0.46, beam);
-    for (let k = 0; k < 18; k++) {
-      const px = side * 1.741 + (rng() - 0.5) * 0.726,
-        py = 0.855 + rng() * 0.217,
-        pz = z - 0.062 - rng() * 0.237;
-      b.add(
-        px,
-        py,
-        pz,
-        0.163,
-        0.141,
-        0.145,
-        pick(rng, [0x64833e, 0x446c47, 0x7b953e]),
-        rng() * 0.58,
-        0,
-        rng() - 0.5,
-      );
-      if (k % 4 === 1) b.add(px, py + 0.092, pz, 0.093, 0.091, 0.092, pick(rng, [0xfef1c8, 0xe29759]));
-    }
+    planter(flowers, side * 1.744, 0.803, z - 0.215, rng);
   }
   const wing = new Blocks();
   const west = group(root, -3.975, 0, -2.09);
@@ -223,7 +208,9 @@ export function cottage(scene, ground) {
     b.add(lx, 1.391, 0.49, 0.026, 0.24, 0.026, 0xb76c41);
   }
   b.add(0, 1.46, -3.568, 4.74, 2.32, 0.17, plaster);
-  const backWindow = rear(root, b, glass);
+  const flowers = new Flora();
+  const backWindow = rear(root, b, glass, flowers);
+  const pots = flowers.build(root, true);
   b.add(0, 1.46, -0.5, 1.54, 2.33, 0.055, 0x493326);
   box(root, 1.48, 1.94, 0.06, room, 0, 1.212, -0.4);
   b.add(0, 2.55, -1.73, 4.792, 0.12, 3.64, timber);
@@ -268,6 +255,7 @@ export function cottage(scene, ground) {
     doors,
     update({ season, festive }, night, opening) {
       cap.visible = season === 'winter';
+      pots.visible = !cap.visible;
       glass.color.copy(cool).lerp(warm, night);
       if (festive) paper.color.set(0xf35935);
       else paper.color.copy(glass.color);
